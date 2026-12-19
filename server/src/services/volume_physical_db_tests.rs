@@ -106,7 +106,7 @@ impl Fixture {
     async fn cleanup(self) {
         let _ = self
             .db
-            .execute(Statement::from_string(
+            .execute_raw(Statement::from_string(
                 DbBackend::Postgres,
                 format!("DELETE FROM users WHERE id = {}", self.user_id),
             ))
@@ -116,7 +116,7 @@ impl Fixture {
 
 async fn scalar(db: &Db, sql: &str) -> i32 {
     let row = db
-        .query_one(Statement::from_string(DbBackend::Postgres, sql.to_string()))
+        .query_one_raw(Statement::from_string(DbBackend::Postgres, sql.to_string()))
         .await
         .expect("query")
         .expect("a row came back");
