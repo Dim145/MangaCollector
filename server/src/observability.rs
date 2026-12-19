@@ -58,23 +58,28 @@ pub fn init() -> Result<Option<sentry::ClientInitGuard>> {
         .parse()
         .map_err(|e| anyhow!("invalid {provider} DSN: {e}"))?;
 
-    let guard = sentry::init((
-        dsn_parsed,
-        sentry::ClientOptions {
-            release: sentry::release_name!(),
-            environment: Some(environment.into()),
-            traces_sample_rate,
-            // `attach_stacktrace = true` captures stack frames on every
-            // event (not just panics) — useful for `tracing::error!`
-            // events that wouldn't otherwise carry a backtrace.
-            attach_stacktrace: true,
-            // PII opt-out: don't send IP addresses or user agents by
-            // default. Operators who want richer context can flip this
-            // on per-deployment, but the default is GDPR-conservative.
-            send_default_pii: false,
-            ..Default::default()
-        },
-    ));
+    // sentry 0.49 made `ClientOptions` non-exhaustive: it is built with
+    // its setters, no longer as a struct literal.
+    let mut options = sentry::ClientOptions::new()
+        .maybe_release(sentry::release_name!())
+        .environment(environment)
+        // `attach_stacktrace = true` captures stack frames on every
+        // event (not just panics) — useful for `tracing::error!`
+        // events that wouldn't otherwise carry a backtrace.
+        .attach_stacktrace(true)
+        // PII opt-out: don't send IP addresses or user agents by
+        // default. Operators who want richer context can flip this
+        // on per-deployment, but the default is GDPR-conservative.
+        .send_default_pii(false);
+    // An explicit rate — even 0.0 — is not the same as none: a fixed
+    // rate of zero still honours a sampling decision *inherited* from
+    // the caller's `sentry-trace` header, so any client could have this
+    // server record transactions on demand. Errors-only deployments
+    // leave sampling unset, which is tracing off.
+    if traces_sample_rate > 0.0 {
+        options = options.traces_sample_rate(traces_sample_rate);
+    }
+    let guard = sentry::init((dsn_parsed, options));
 
     eprintln!(
         "[observability] backend error tracking enabled · provider={provider} · traces_sample_rate={traces_sample_rate}"

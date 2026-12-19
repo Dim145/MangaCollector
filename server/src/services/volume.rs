@@ -1,6 +1,6 @@
 use chrono::Utc;
 use rust_decimal::Decimal;
-use sea_orm::sea_query::{Expr, OnConflict};
+use sea_orm::sea_query::{Expr, ExprTrait, OnConflict};
 use sea_orm::{
     AccessMode, ActiveModelTrait, ColumnTrait, ConnectionTrait, DbBackend, DbErr, EntityTrait,
     IsolationLevel, QueryFilter, QuerySelect, Set, Statement, TransactionTrait,
@@ -40,7 +40,7 @@ fn normalise_note(input: String) -> Option<String> {
 /// by a database trigger — see `20261011120000_volume_sync_rev.sql`.
 pub async fn current_rev<C: ConnectionTrait>(db: &C, user_id: i32) -> Result<i64, AppError> {
     let row = db
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::Postgres,
             "SELECT rev FROM user_volume_revs WHERE user_id = $1",
             [user_id.into()],

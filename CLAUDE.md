@@ -10,7 +10,7 @@ with optional Redis cache and S3/MinIO object storage.
 
 ```
 client/   → React 19 + Vite 8 (Rolldown) + Tailwind CSS v4
-server/   → Rust 2024 + Axum 0.8 + SeaORM 1.1 (over sqlx 0.8)
+server/   → Rust 2024 + Axum 0.8 + SeaORM 2.0 (over sqlx 0.9)
 ```
 
 **Backend pattern:** `routes/` → `handlers/` → `services/` → `models/`
@@ -173,9 +173,37 @@ cd client && pnpm install
 ```
 
 `client/package.json` also carries a `pnpm.overrides` block pinning
-security-patched transitive versions. Leave those in place unless the
-advisory they address is resolved upstream — each entry corresponds to a
-real GHSA.
+security-patched transitive versions — three entries today (`glob`,
+`minimatch`, `qs`), each one a real GHSA that a dependency's own range
+still lets in (`workbox-build` asks for `glob ^11`, Stryker for
+`minimatch ~10.2` and an old `qs`). Fourteen others were dropped in
+December 2026 once their fix sat inside the ranges upstream declares;
+the way to tell is to resolve without the block (in a scratch copy) and
+run `pnpm audit`. Leave an entry in place until that says it is no
+longer needed.
+
+## Updating dependencies
+
+A release has to be **seven days old** before it is locked — the
+maintainer's machine enforces it for npm, and the rule is kept by hand
+where a tool does not know it:
+
+- **client**: `pnpm update --latest --config.minimumReleaseAge=10080`
+  (pnpm 10 does not read npm's `min-release-age`), then `pnpm audit`.
+- **server**: `cargo update`, then `node scripts/cargo-lock-age.mjs
+  --hold` — cargo has no stable equivalent, so the script reads each
+  locked crate's publication time from the index and steps the young
+  ones back — then `cargo audit`. A security fix younger than a week is
+  the one case to decide by hand.
+- **`scripts/perf`** has its own npm lockfile: exact versions in its
+  `package.json`, `npm install --package-lock-only`.
+- Docker images and GitHub Actions: pinned minor lines and commit SHAs,
+  moved by hand. `rust:…-alpine`, `server/rust-toolchain.toml` and the
+  two `toolchain:` inputs in `ci.yml` say the same Rust version.
+
+After any of it: the performance budgets (`node
+scripts/perf-budget.mjs`), which a heavier React or a new chunk moves —
+raise one only with the measured reason in `perf-budget.json`'s note.
 
 ## Building
 
@@ -262,7 +290,7 @@ docker compose build
   status and dates become as tomes are marked read or unread. The archive ones pin the
   bundle wire format (v1 still imports) and the series-identity rule the
   importer matches conflicts with (MAL id → MangaDex UUID → title).
-- **Client:** `pnpm test` (Vitest 5 + jsdom) — 1 320 tests across 88 suites
+- **Client:** `pnpm test` (Vitest 5 + jsdom) — 1 325 tests across 89 suites
   covering the logic layer. `pnpm run test:coverage` writes an HTML/lcov
   report to `client/coverage/`; scope is `src/utils/**` + `src/lib/**`
   (~41% statements), and untested modules there show as 0% on purpose so
@@ -295,6 +323,11 @@ docker compose build
     help pages' reader), `barcode` (what a camera says it can do) and
     `upcomingPicker` (来 the series the calendar offers for a new
     upcoming volume, and the number it proposes).
+    `lib/errorTracking.test.js` initialises the **real** Sentry SDK and
+    asks it what it resolved: no reader's IP address, no cookie, no
+    request body, no query string. v11 removed `sendDefaultPii`; left
+    unset, its replacement (`dataCollection`) collects all four, so a
+    version bump alone would have started sending them.
     `lib/isbnResolve.test.js` pins the lookup order — Dexie cache, then
     the server's resolver, then the browser's own direct fallback only
     when the server is unreachable.
@@ -390,22 +423,24 @@ docker compose build
     server announces is never dropped on the way).
   - Not covered yet: most other components and hooks, and the
     canvas/Web-Audio modules (`shelfSnapshot`, `sounds`, `barcode`).
-- **Toolchain caveat:** `server/rust-toolchain.toml` pins **1.94**, and CI
+- **Toolchain caveat:** `server/rust-toolchain.toml` pins **1.100**, and CI
   runs that. A Homebrew `cargo` earlier on `PATH` than rustup's shim
   silently wins locally (`cargo --version` will say so), and its clippy
-  is not the same clippy — 1.98 does not fire `nonminimal_bool` where
-  1.94 does, so a local green run can still fail CI.
-  `rustup run 1.94 cargo …` is **not enough for clippy**: it fixes
-  `cargo` (1.94.1) but `cargo clippy` still resolves `cargo-clippy` through
-  `PATH`, where Homebrew wins — `rustup run 1.94 cargo clippy --version`
-  says `0.1.98`. Same for `rustfmt`, which the touched-lines script shells
-  out to. Put the toolchain's own bin directory first instead:
+  is not the same clippy — under the previous pin, 1.98 did not fire
+  `nonminimal_bool` where 1.94 did, so a local green run can still fail
+  CI. `rustup run 1.100 cargo …` is **not enough for clippy**: it fixes
+  `cargo` but `cargo clippy` still resolves `cargo-clippy` through
+  `PATH`, where Homebrew wins. Same for `rustfmt`, which the
+  touched-lines script shells out to. Put the toolchain's own bin
+  directory first instead:
 
   ```bash
-  export PATH="$HOME/.rustup/toolchains/1.94-aarch64-apple-darwin/bin:$PATH"
-  cargo clippy --version   # must say 0.1.94
+  export PATH="$HOME/.rustup/toolchains/1.100-aarch64-apple-darwin/bin:$PATH"
+  cargo clippy --version   # must say 0.1.100
   cargo clippy --all-targets -- -D warnings
   ```
+  The pin is a floor the dependencies set, not a preference: sqlx 0.9
+  and sea-orm 2.0 declare Rust 1.94, the AWS SDK 1.94.1.
 - **Formatting caveat:** neither tree is clean under its formatter — a
   blind `cargo fmt` reflows ~54 Rust files, and `prettier --write .`
   rewrites 199 of 209 client files (including `lib/season.js`, whose
@@ -489,6 +524,12 @@ subsystem; they are written against the code, not the intent.
 - Backend: `cargo fmt` + `cargo clippy`. Currently clippy-clean; the one
   `#[allow(clippy::too_many_arguments)]` in `services/library.rs` is
   deliberate and documented at the call site.
+  sea-query's `ExprTrait` (what gives an `Expr` its `eq`, `max`,
+  `is_not_null`… since SeaORM 2) is implemented for everything that can
+  become an expression, numbers included: where it is in scope,
+  `n.max(1)` no longer compiles (ambiguous with `Ord::max`). Import it
+  in the function that builds the SQL, or write `std::cmp::max(n, 1)`.
+  Raw SQL goes through `execute_raw` / `query_one_raw`.
 - `.editorconfig` defines indentation.
 - Tailwind utility-first; conditional classes assembled inline via template
   strings or ternaries — no `clsx` / `twMerge`.
@@ -541,7 +582,13 @@ subsystem; they are written against the code, not the intent.
   it measures, remembers it per grid, lane count and viewport width
   across mounts, and makes TanStack's own scroll corrections instant
   (the stylesheet's `scroll-behavior: smooth` would animate them into a
-  visible drift). With the guess 34 px short per row, coming back to a
+  visible drift). The learnt height reaches the rows not yet measured
+  through a fresh, identical row-key function: the one option whose
+  change makes the virtualizer lay everything out again while keeping
+  what it measured. It used to ride on the library re-reading its
+  estimate after any resize, which TanStack Virtual stopped doing
+  (virtual-core 3.22 only shifts the rows below) — the test that sizes a
+  grid from a row in its middle is what pins it. With the guess 34 px short per row, coming back to a
   series near the bottom of the library waited the restore's full
   1.5 s cap — those rows are only measured once rendered, and only
   rendered once reached — then descended in three hops.
@@ -639,7 +686,7 @@ Mounted in `server/src/main.rs` as `/auth` and `/api`.
 
 ## MCP endpoint (`/mcp`)
 
-`server/src/routes/mcp/` — an MCP server over Streamable HTTP (rmcp 3.3,
+`server/src/routes/mcp/` — an MCP server over Streamable HTTP (rmcp 3.13,
 stateless), so an AI client can read and curate one account's collection.
 **Off by default**: `MCP_ENABLED=true` opts in.
 
@@ -951,5 +998,14 @@ CI against `client/perf-budget.json`):
   the BnF does not, so it stays server-only)
 - **Release-calendar proxy** — optional, see `docs/release-calendar-proxy.md`
 - **Google OAuth / generic OIDC** — authentication
-- **Sentry / Bugsink** — optional, mutually exclusive error tracking
+- **Sentry / Bugsink** — optional, mutually exclusive error tracking.
+  Both SDKs changed their defaults towards *more* telemetry in the same
+  season, and both are held back explicitly: the browser's
+  (`@sentry/browser` 11, `lib/errorTracking.js`) through
+  `dataCollection`, the server's (`sentry` 0.49) through
+  `default-features = false`, which keeps its new `logs` and `metrics`
+  features off, and by leaving trace sampling unset rather than at 0.0
+  when tracing is off — a fixed rate of zero still honours a sampling
+  decision inherited from a caller's `sentry-trace` header. Sentry
+  supports the v11 browser SDK against self-hosted 26.4.2 or later
 - **Umami** — optional frontend analytics, templated in at container start

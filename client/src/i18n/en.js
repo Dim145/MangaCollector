@@ -1562,7 +1562,7 @@ export default {
     brandLabel: "MangaCollector · 収集家",
   },
   about: {
-    version: "v2.17.0 · Quicker to open, steadier to use",
+    version: "v2.17.1 · The same shelf, on current foundations",
     heroStart: "Every",
     heroAccent: "volume",
     heroEnd1: ",",

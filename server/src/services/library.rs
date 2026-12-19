@@ -143,7 +143,7 @@ pub(crate) async fn next_custom_id(
         format!("SELECT nextval('{seq}')::bigint AS id"),
     );
     let row = conn
-        .query_one(stmt)
+        .query_one_raw(stmt)
         .await
         .map_err(AppError::from)?
         .ok_or_else(|| AppError::Internal("sequence returned no row".into()))?;

@@ -14,7 +14,7 @@ COPY . .
 
 RUN pnpm run build
 
-FROM nginx:1.29-alpine
+FROM nginx:1.30-alpine
 
 # OCI labels document the read-only deploy contract for scanners + humans.
 # These don't enforce runtime — flags must still be passed by the launcher.

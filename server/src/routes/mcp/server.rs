@@ -9,7 +9,7 @@
 use rmcp::{
     ErrorData, ServerHandler,
     model::{
-        Implementation, ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerInfo,
+        Implementation, ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
     },
     prompt_handler,
     service::RequestContext,
@@ -144,14 +144,14 @@ impl McMcp {
 #[tool_handler]
 #[prompt_handler]
 impl ServerHandler for McMcp {
-    fn get_info(&self) -> ServerInfo {
+    fn get_info(&self) -> ServerConfig {
         let mut implementation = Implementation::new("mangacollector", env!("CARGO_PKG_VERSION"))
             .with_title("MangaCollector");
         implementation.description =
             Some("Read and curate a self-hosted manga collection, volume by volume.".to_string());
         implementation.website_url = Some(self.state.config.frontend_url.clone());
 
-        ServerInfo::new(
+        ServerConfig::new(
             ServerCapabilities::builder()
                 .enable_tools()
                 .enable_prompts()

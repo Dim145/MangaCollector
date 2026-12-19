@@ -16,6 +16,42 @@
  * the public-config fetch failed silently — see `publicConfig.js`).
  */
 
+/*
+ * 秘 · What the SDK may collect by itself. Every key is written out.
+ *
+ * SDK 11 removed `sendDefaultPii` — the `false` this file used to pass
+ * is now an unknown option, silently ignored — and replaced it with
+ * `dataCollection`, whose *unset* default is the permissive one: the
+ * reader's IP address inferred by the backend (`userInfo`), cookies,
+ * request and response bodies. Leaving it out would have turned all of
+ * that on with a version bump.
+ *
+ * This is SDK 10's `sendDefaultPii: false`, with one tightening:
+ * `urlQueryParams` is off entirely rather than filtered by name, which
+ * is what `beforeBreadcrumb` below already did by hand for breadcrumbs —
+ * the page address, navigation breadcrumbs and request spans now lose
+ * their query strings too. The header filter is the one the migration
+ * guide gives as the old default (`User-Agent` and `Referer` are what a
+ * browser event carries; they stay, the forwarding ones go).
+ *
+ * The categories a browser never produces (database, queues, GenAI,
+ * GraphQL, MCP) are listed anyway: a key left out takes the SDK's
+ * default, and the default is "collect".
+ */
+const HEADER_FILTER = { deny: ["forwarded", "-ip", "remote-", "via", "-user"] };
+export const DATA_COLLECTION = Object.freeze({
+  userInfo: false,
+  cookies: false,
+  httpHeaders: { request: HEADER_FILTER, response: HEADER_FILTER },
+  httpBodies: [],
+  urlQueryParams: false,
+  graphQL: { document: false, variables: false },
+  genAI: { inputs: false, outputs: false },
+  mcp: { inputs: false, outputs: false },
+  databaseQueryData: false,
+  queues: false,
+});
+
 export async function initErrorTracking(config) {
   if (!config) return;
   // 遅 · The SDK is loaded on demand, only once the runtime config
@@ -50,13 +86,15 @@ export async function initErrorTracking(config) {
     tracesSampleRate,
     replaysSessionSampleRate: config.replay ? 0.1 : 0,
     replaysOnErrorSampleRate: config.replay ? 1.0 : 0,
-    sendDefaultPii: false,
+    dataCollection: DATA_COLLECTION,
     // 塵 · Breadcrumbs record the full URL of every request the app
     // makes. That sweeps up the user's Google Books key (it rides in
     // the query string) and the text they typed into the library
-    // search. `sendDefaultPii: false` does not touch query strings, and
-    // whether the backend scrubs them depends on which backend the
-    // operator chose — so strip them here, where the answer is certain.
+    // search. `urlQueryParams: false` above has the SDK drop them from
+    // the URLs it collects itself; this stays as the second line, for a
+    // breadcrumb that reaches us some other way, and because whether
+    // the backend scrubs them depends on which backend the operator
+    // chose — so strip them here, where the answer is certain.
     beforeBreadcrumb(breadcrumb) {
       const url = breadcrumb?.data?.url;
       if (typeof url === "string") {

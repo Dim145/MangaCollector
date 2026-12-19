@@ -10,27 +10,13 @@
 
 [advisories]
 ignore = [
-    # rkyv 0.7 · out-of-bounds reads on malformed archives.
-    # Locked as an OPTIONAL dependency of rust_decimal, whose `rkyv`
-    # feature we do not enable — `cargo tree -i rkyv` prints nothing, so
-    # it is never compiled into the binary.
-    "RUSTSEC-2026-0235",
-
     # rsa 0.9 · Marvin attack, a timing side channel on private-key
     # operations. Pulled by openidconnect 4 for JWT signature checks,
     # which use the identity provider's PUBLIC key; this server holds no
     # RSA private key, so there is no secret for the side channel to
-    # recover. No fixed version exists upstream.
+    # recover. Fixed in rsa 0.10.0 (2026-11), which nothing here can
+    # reach yet: openidconnect 4.1.0, the latest, still asks for
+    # `rsa ^0.9`. Drop this entry the day it moves.
     "RUSTSEC-2023-0071",
-
-    # proc-macro-error2 · unmaintained. A build-time proc-macro helper
-    # pulled by sea-bae (SeaORM's derive support); it runs on the build
-    # machine and ships nothing into the binary.
-    "RUSTSEC-2026-0173",
-
-    # lru 0.16 · use-after-free if a user-supplied Drop panics inside
-    # LruCache::pop(). Pulled by aws-sdk-s3 for its internal endpoint
-    # cache, whose values are plain structs with no custom Drop.
-    "RUSTSEC-2026-0253",
 ]
 informational_warnings = ["yanked"]

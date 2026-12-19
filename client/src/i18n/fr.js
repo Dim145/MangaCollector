@@ -1601,7 +1601,7 @@ export default {
     brandLabel: "MangaCollector · 収集家",
   },
   about: {
-    version: "v2.17.0 · Plus rapide à ouvrir, plus stable à l'usage",
+    version: "v2.17.1 · La même étagère, sur des fondations à jour",
     heroStart: "Chaque",
     heroAccent: "tome",
     heroEnd1: ",",
