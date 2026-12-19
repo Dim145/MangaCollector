@@ -19,7 +19,7 @@ version: "1.0"
 # suggestions, async-misuse patterns. Pulls type info from cargo's
 # own resolution — no manual `cargo build` needed in bootstrap.
 #
-# `rust-toolchain.toml` (channel = 1.94) is honoured by rustup inside
+# `rust-toolchain.toml` (channel = 1.100) is honoured by rustup inside
 # the image, so the analyzer matches the production toolchain.
 linter: jetbrains/qodana-rust:2026.1
 

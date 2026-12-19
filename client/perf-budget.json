@@ -1,14 +1,14 @@
 {
-  "//": "kB (1 024 bytes), gzip -9 for scripts and styles. Checked by scripts/perf-budget.mjs after `pnpm build`, in CI. Set ~5 % above the build of 2026-10-11 (catalogue split, axios replaced by fetch); raise one only with the reason in the commit.",
+  "//": "kB (1 024 bytes), gzip -9 for scripts and styles. Checked by scripts/perf-budget.mjs after `pnpm build`, in CI. Set ~5 % above the build of 2026-10-11 (catalogue split, axios replaced by fetch); raise one only with the reason in the commit. Raised 2026-12-19 by what the dependency update weighs and no more, measured against the same tree built on the previous lockfile: +8.2 kB on every route (React DOM 19.3 is 7.2 kB heavier than 19.2; Rolldown now emits its preload helper as a chunk of its own), and 3.9 kB more where a windowed grid loads (TanStack Virtual).",
   "criticalJsGzKb": {
-    "/": 180,
-    "/dashboard": 212,
-    "/mangapage": 222,
-    "/stats": 207,
-    "/settings": 200,
-    "/calendrier": 181,
-    "/addmanga": 189,
-    "/scan": 184
+    "/": 189,
+    "/dashboard": 224,
+    "/mangapage": 234,
+    "/stats": 216,
+    "/settings": 209,
+    "/calendrier": 190,
+    "/addmanga": 198,
+    "/scan": 193
   },
   "cssGzKb": 38,
   "fontsPreloadKb": 100,

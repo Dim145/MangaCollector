@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.29
 # ↑ BuildKit cache mounts. Without this directive `--mount=type=cache` is
 # silently ignored and only the classic Docker layer cache applies.
 
@@ -15,7 +15,7 @@ ARG CARGO_PROFILE=release
 # Pinned to the toolchain in `rust-toolchain.toml`; a floating
 # `rust:alpine` follows stable and can change the compiler under an
 # unchanged tree.
-FROM rust:1.94-alpine AS chef
+FROM rust:1.100-alpine AS chef
 # `musl-dev` for the static link, `pkgconfig` + `ca-certificates` so we can
 # copy the CA bundle into the scratch runtime stage. `mold` + `clang` are
 # enabled by .cargo/config.toml; mold replaces the linker (~30-90s → few s
