@@ -755,7 +755,7 @@ export default {
     autoNameOne: "Caja Tomo {n}",
     autoNameRange: "Caja Tomos {start}–{end}",
     priceLabel: "Precio total ({symbol})",
-    pricePerVol: "{amount} {symbol} / tomo",
+    pricePerVol: "{amount} / tomo",
     storeLabel: "Tienda",
     storePlaceholder: "Amazon, librería…",
     collectorToggle: "Edición coleccionista",

@@ -16,13 +16,14 @@ export default function CurrencySwitchModal({
   t,
 }) {
   return (
-    <Modal popupOpen={true} handleClose={onCancel}>
-      <div
-        role="alertdialog"
-        aria-labelledby="currency-switch-title"
-        aria-describedby="currency-switch-body"
-        className="w-full max-w-md rounded-2xl border border-hanko/40 bg-ink-1 p-6 shadow-2xl"
-      >
+    <Modal
+      popupOpen={true}
+      handleClose={onCancel}
+      role="alertdialog"
+      labelledBy="currency-switch-title"
+      describedBy="currency-switch-body"
+    >
+      <div className="w-full max-w-md rounded-2xl border border-hanko/40 bg-ink-1 p-6 shadow-2xl">
         <div className="hanko-seal mx-auto mb-4 grid h-12 w-12 place-items-center rounded-md font-display text-sm">
           銭
         </div>

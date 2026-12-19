@@ -37,6 +37,15 @@ describe("CurrencySwitchModal", () => {
     expect(screen.getByText(/not converted/)).toBeTruthy();
   });
 
+  it("is one alertdialog — the <dialog> itself — named by its title and described by its body", () => {
+    open({});
+    const dialog = screen.getByRole("alertdialog", { name: "Switch to JPY?" });
+    expect(dialog.tagName).toBe("DIALOG");
+    expect(screen.queryAllByRole("dialog")).toHaveLength(0);
+    const body = document.getElementById(dialog.getAttribute("aria-describedby"));
+    expect(body?.textContent).toMatch(/3 saved prices will keep exactly the same numbers/);
+  });
+
   it("shows a real before and after for the first price", () => {
     open({});
     expect(screen.getByText("A price shown as $12.50 will read ¥13.")).toBeTruthy();

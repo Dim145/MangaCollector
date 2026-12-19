@@ -1,4 +1,4 @@
-import { priceInputStep } from "@/utils/price.js";
+import { formatCurrency, priceInputStep } from "@/utils/price.js";
 import { useEffect, useMemo, useState } from "react";
 import Modal from "./ui/Modal.jsx";
 import StoreAutocomplete from "./ui/StoreAutocomplete.jsx";
@@ -78,11 +78,14 @@ export default function AddCoffretModal({
     0,
     (Number(volEnd) || 0) - (Number(volStart) || 0) + 1,
   );
+  // 銭 · Written the way each tome's share will read once saved — the
+  // account's own decimals and marks (¥1,333, 4,17€), not a fixed
+  // two-decimal dot.
   const pricePerVol = useMemo(() => {
     const p = Number(price);
     if (!p || !volumesCount) return null;
-    return (p / volumesCount).toFixed(2);
-  }, [price, volumesCount]);
+    return formatCurrency(p / volumesCount, currencySetting);
+  }, [price, volumesCount, currencySetting]);
 
   const rangeInvalid =
     Number(volStart) < 1 || Number(volEnd) < Number(volStart);
@@ -249,10 +252,7 @@ export default function AddCoffretModal({
               />
               {pricePerVol && (
                 <p className="mt-1 font-mono text-[10px] text-washi-dim">
-                  {t("coffret.pricePerVol", {
-                    amount: pricePerVol,
-                    symbol: currencySetting?.symbol || "$",
-                  })}
+                  {t("coffret.pricePerVol", { amount: pricePerVol })}
                 </p>
               )}
             </div>

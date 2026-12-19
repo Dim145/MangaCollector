@@ -748,7 +748,7 @@ export default {
     autoNameOne: "Box Set Vol {n}",
     autoNameRange: "Box Set Vol {start}–{end}",
     priceLabel: "Total price ({symbol})",
-    pricePerVol: "{amount} {symbol} per volume",
+    pricePerVol: "{amount} per volume",
     storeLabel: "Store",
     storePlaceholder: "Amazon, bookstore…",
     collectorToggle: "Collector edition",

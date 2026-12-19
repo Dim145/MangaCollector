@@ -766,7 +766,7 @@ export default {
     autoNameOne: "Coffret Vol. {n}",
     autoNameRange: "Coffret Vol. {start}–{end}",
     priceLabel: "Prix total ({symbol})",
-    pricePerVol: "{amount} {symbol} / tome",
+    pricePerVol: "{amount} / tome",
     storeLabel: "Magasin",
     storePlaceholder: "Amazon, libraire…",
     collectorToggle: "Édition collector",
