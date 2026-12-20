@@ -280,6 +280,39 @@ pub async fn add_to_user_library(
         None => crate::services::cover_pool::allowed_cover_url(req.image_url_jpg.as_deref()),
     };
 
+    // A replayed add (the outbox retrying an add whose first attempt
+    // landed) answers with the row it already made. A plain read, ahead of
+    // the MangaDex lookup below, so a replay spends no search; the check
+    // inside the transaction stays for two adds racing each other.
+    if let Some(m) = mal_id
+        && let Some(existing) = LibraryEntity::find()
+            .filter(library::Column::UserId.eq(user_id))
+            .filter(library::Column::MalId.eq(m))
+            .one(db)
+            .await
+            .map_err(AppError::from)?
+    {
+        return enrich_one_with_author(db, existing).await;
+    }
+
+    // A MAL series added without a MangaDex link gets one when MangaDex
+    // names it uniquely, so its per-volume covers load. Before the
+    // transaction opens: the lookup is an outbound call (up to 3 s, plus
+    // the wait for a pacing slot) and must not hold a pooled connection
+    // in an open transaction. Best effort: any failure or a slow MangaDex
+    // adds the series unlinked, and the cover path links it later.
+    let mangadex_id_final = match (&req.mangadex_id, mal_id) {
+        (None, Some(id)) if id > 0 => tokio::time::timeout(
+            std::time::Duration::from_secs(3),
+            mangadex_api::find_id_by_mal_id(http_client, cache, id, &series_name),
+        )
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .flatten(),
+        _ => req.mangadex_id.clone(),
+    };
+
     let txn = db.begin().await.map_err(AppError::from)?;
 
     // Idempotent upsert: if the user already has this mal_id, return the
@@ -303,22 +336,6 @@ pub async fn add_to_user_library(
     // or a runaway-length value. Same contract as the PATCH path.
     let publisher = sanitize_label(req.publisher, PUBLISHER_MAX_LEN);
     let edition = sanitize_label(req.edition, EDITION_MAX_LEN);
-
-    // A MAL series added without a MangaDex link gets one when MangaDex
-    // names it uniquely, so its per-volume covers load. After the replay
-    // check above, so a replayed add spends no search. Bounded and best
-    // effort: any failure or a slow MangaDex adds the series unlinked.
-    let mangadex_id_final = match (&req.mangadex_id, mal_id) {
-        (None, Some(id)) if id > 0 => tokio::time::timeout(
-            std::time::Duration::from_secs(3),
-            mangadex_api::find_id_by_mal_id(http_client, cache, id, &series_name),
-        )
-        .await
-        .ok()
-        .and_then(Result::ok)
-        .flatten(),
-        _ => req.mangadex_id.clone(),
-    };
 
     // 作家 · Resolve an `authors.id` to stamp onto the new row.
     //
@@ -487,17 +504,70 @@ pub async fn add_from_mangadex(
     .await
 }
 
-/// Record a MangaDex link on a series that has none. Guarded on the column
-/// still being empty, so a link the user or another request set is never
-/// overwritten. Returns whether a row changed.
-pub async fn set_mangadex_link_if_unset(
+/// 連 · What asking for a series' MangaDex link came to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MangadexLink {
+    /// The row already carried a link; nothing was looked up.
+    Stored(String),
+    /// The lookup found one and this call wrote it: the caller publishes.
+    Linked(String),
+    /// No row, or the lookup found nothing usable. Nothing was written.
+    None,
+}
+
+impl MangadexLink {
+    pub fn id(self) -> Option<String> {
+        match self {
+            Self::Stored(id) | Self::Linked(id) => Some(id),
+            Self::None => None,
+        }
+    }
+}
+
+/// The series' MangaDex link, looked up and recorded when it has none.
+///
+/// `lookup` gets the series name and is only called when the row carries no
+/// link, so a series is searched once and then read from its row. The write
+/// is guarded on the column still being empty: a link the user or a racing
+/// request set first is never overwritten, and is what comes back. A result
+/// that is not a canonical UUID is ignored. Does not publish; go through
+/// `ops::library::link_mangadex`, which does.
+pub async fn link_mangadex_if_unset<F, Fut>(
     db: &Db,
     user_id: i32,
     mal_id: i32,
-    mangadex_id: &str,
-) -> Result<bool, AppError> {
+    lookup: F,
+) -> Result<MangadexLink, AppError>
+where
+    F: FnOnce(String) -> Fut,
+    Fut: std::future::Future<Output = Option<String>>,
+{
+    let stored = |row: Option<library::Model>| match row.and_then(|r| r.mangadex_id) {
+        Some(id) => MangadexLink::Stored(id),
+        None => MangadexLink::None,
+    };
+    let find = || {
+        LibraryEntity::find()
+            .filter(library::Column::UserId.eq(user_id))
+            .filter(library::Column::MalId.eq(mal_id))
+            .one(db)
+    };
+
+    let Some(row) = find().await.map_err(AppError::from)? else {
+        return Ok(MangadexLink::None);
+    };
+    if row.mangadex_id.is_some() {
+        return Ok(stored(Some(row)));
+    }
+    let Some(id) = lookup(row.name)
+        .await
+        .filter(|id| crate::util::uuid::is_canonical_uuid(id))
+    else {
+        return Ok(MangadexLink::None);
+    };
+
     let res = LibraryEntity::update_many()
-        .col_expr(library::Column::MangadexId, Expr::value(mangadex_id))
+        .col_expr(library::Column::MangadexId, Expr::value(id.clone()))
         .col_expr(library::Column::ModifiedOn, Expr::value(Utc::now()))
         .filter(library::Column::UserId.eq(user_id))
         .filter(library::Column::MalId.eq(mal_id))
@@ -505,7 +575,11 @@ pub async fn set_mangadex_link_if_unset(
         .exec(db)
         .await
         .map_err(AppError::from)?;
-    Ok(res.rows_affected > 0)
+    if res.rows_affected > 0 {
+        return Ok(MangadexLink::Linked(id));
+    }
+    // Someone else linked it between the read and the write.
+    Ok(stored(find().await.map_err(AppError::from)?))
 }
 
 /// Re-sync a library entry's name, genres and cover from MangaDex. Only
@@ -1707,3 +1781,7 @@ mod reading_tests {
         assert_eq!(next_reading_state(&planned, 0, 12, d(TODAY)), planned);
     }
 }
+
+#[cfg(test)]
+#[path = "library_mangadex_link_db_tests.rs"]
+mod mangadex_link_db_tests;

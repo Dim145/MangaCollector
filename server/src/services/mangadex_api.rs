@@ -154,7 +154,7 @@ static LINK_MISSES: std::sync::LazyLock<
 const LINK_MISSES_CAP: usize = 4096;
 
 /// One searcher at a time per instance, at least this far apart, from the
-/// add, import and cover paths together. MangaDex allows about five requests
+/// add and cover paths together. MangaDex allows about five requests
 /// a second across everything this address does, covers and search included.
 const LINK_SPACING: Duration = Duration::from_millis(400);
 static LINK_NEXT_SLOT: std::sync::LazyLock<tokio::sync::Mutex<tokio::time::Instant>> =
@@ -179,6 +179,15 @@ async fn wait_for_link_slot() {
 /// for a day, in the cache or in memory, so repeated adds and page views cost
 /// nothing. Searches are paced (see `LINK_SPACING`); an error is returned, not
 /// remembered, so the next try asks again.
+///
+/// MangaDex's limit is per address and shared with search, covers, refresh
+/// and list imports; a ban breaks all of them for every user (see
+/// `external_import::EXTERNAL_FETCHES`). This path sits behind the pacer
+/// only, not a turnstile: it searches at most twice per series, only for a
+/// series with no link yet, and the cover path's callers are page views,
+/// so with a hit kept in the row and a miss remembered for a day the pacer
+/// is what bounds it. A caller that loops over many series (an import,
+/// say) needs a turnstile slot and a budget of its own.
 pub async fn find_id_by_mal_id(
     client: &reqwest::Client,
     cache: Option<&CacheStore>,
