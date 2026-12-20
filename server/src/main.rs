@@ -22,6 +22,7 @@ use axum::extract::Request;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use http::{HeaderValue, Method, StatusCode};
+use sentry::integrations::tracing::{BreadcrumbLayer, ErrorLayer, SpanLayer};
 use tower_governor::{GovernorLayer, governor::GovernorConfigBuilder};
 use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::compression::CompressionLayer;
@@ -32,7 +33,8 @@ use tower_sessions::cookie::time::Duration;
 use tower_sessions::cookie::SameSite;
 use tower_sessions::{Expiry, SessionManagerLayer};
 use tower_sessions_sqlx_store::PostgresStore;
-use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
+use tracing_subscriber::filter::{LevelFilter, filter_fn};
+use tracing_subscriber::{EnvFilter, Layer as _, layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::config::StorageConfig;
 use crate::services::cache::CacheStore;
@@ -68,7 +70,21 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::registry()
         .with(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .with(tracing_subscriber::fmt::layer())
-        .with(sentry::integrations::tracing::layer())
+        // sentry 0.49 deprecates the combined `tracing::layer()`. These
+        // three are what it did by default without the `logs` feature,
+        // which stays off (`default-features = false` in Cargo.toml —
+        // 0.49 turns it on by default, and with it every INFO line
+        // would leave for Sentry as a structured log): INFO-and-above
+        // spans as transactions, INFO and WARN events as breadcrumbs on
+        // the next error, ERROR events as issues.
+        .with(SpanLayer::new().with_filter(LevelFilter::INFO))
+        .with(BreadcrumbLayer::new().with_filter(filter_fn(|metadata| {
+            matches!(
+                *metadata.level(),
+                tracing::Level::WARN | tracing::Level::INFO
+            )
+        })))
+        .with(ErrorLayer::new().with_filter(LevelFilter::ERROR))
         .init();
 
     // Load configuration

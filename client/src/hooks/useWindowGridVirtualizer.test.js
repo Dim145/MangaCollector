@@ -137,6 +137,19 @@ describe("row height", () => {
     expect(m.hook.virtualizer.getTotalSize()).toBe(22 * 304);
   });
 
+  it("whichever row is measured first — the rows above it take the height too", () => {
+    // A restore into the grid's tail renders, and measures, a row from
+    // the middle before any other. The rows above it are as unmeasured
+    // as the rows below, and a guess left on them is the document 34 px
+    // short per row above the reader.
+    const m = mount({ ...library, memoryKey: "t:library" });
+    act(() => m.hook.measureRow(rowNode(9, 304)));
+    expect(m.hook.virtualizer.getTotalSize()).toBe(22 * 304);
+    // A second row of the same height changes nothing.
+    act(() => m.hook.measureRow(rowNode(10, 304)));
+    expect(m.hook.virtualizer.getTotalSize()).toBe(22 * 304);
+  });
+
   it("remembers it for the next mount of the same grid, lanes and width", () => {
     const first = mount({ ...library, memoryKey: "t:library" });
     act(() => first.hook.measureRow(rowNode(0, 304)));

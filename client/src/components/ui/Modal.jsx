@@ -9,6 +9,12 @@ export default function Modal({
   popupOpen,
   additionalClasses = "",
   handleClose,
+  // 名 · Optional semantics for the `<dialog>` itself: a confirmation
+  // passes `role="alertdialog"` and the ids of its own title and body,
+  // rather than nesting a second dialog role inside this one.
+  role,
+  labelledBy,
+  describedBy,
 }) {
   const t = useT();
   // Decouple DOM lifecycle from the `popupOpen` prop:
@@ -105,6 +111,9 @@ export default function Modal({
   const overlay = (
     <dialog
       ref={overlayRef}
+      role={role}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
       // tabIndex=-1 makes the overlay programmatically focusable so
       // our initial-focus fallback can land here when the children
       // expose no `data-autofocus` candidate. Users can't Tab to it

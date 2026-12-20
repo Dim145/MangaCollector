@@ -160,8 +160,28 @@ export function useWindowGridVirtualizer({
     [pinnedKey],
   );
 
+  // 改 · How the virtualizer learns that the estimate changed.
+  //
+  // `estimateSize` is only read when the layout is rebuilt, and what
+  // rebuilds it is the library's business. virtual-core 3.18 rebuilt
+  // every row from a resized one on, so a height learnt from row 0
+  // reached the others for free — and one learnt from a row in the
+  // middle, the first rendered by a restore into the grid's tail, never
+  // reached the rows above it. 3.22 only *shifts* the rows after a
+  // resize: the guess then stays on every unmeasured row (this hook's
+  // tests found 21 rows at the guess beside the one measured).
+  //
+  // Neither is ours to rely on. The row key is one of the options whose
+  // change rebuilds the whole layout while keeping what was measured —
+  // measurements are stored by key, and the keys are the same — so a
+  // fresh function that answers the same keys is exactly "read the
+  // estimate again", on any version. (3.22 has `measure({ keepMeasured
+  // })` for this; before it, `measure()` forgets the measured rows too.)
+  const [rowKey, setRowKey] = useState(() => (index) => index);
+
   const virtualizer = useWindowVirtualizer({
     count: rowCount,
+    getItemKey: rowKey,
     estimateSize: () =>
       measuredRowRef.current ??
       (memoryId ? rowHeightMemory.get(memoryId) : undefined) ??
@@ -195,13 +215,19 @@ export function useWindowGridVirtualizer({
           virtualizer,
         );
         if (height > 0) {
+          const estimate =
+            measuredRowRef.current ??
+            (memoryId ? rowHeightMemory.get(memoryId) : undefined) ??
+            estimateSize;
           measuredRowRef.current = height;
           if (memoryId) rowHeightMemory.set(memoryId, height);
+          // The estimate just changed: have the layout read it again.
+          if (height !== estimate) setRowKey(() => (index) => index);
         }
       }
       virtualizer.measureElement(node);
     },
-    [virtualizer, memoryId],
+    [virtualizer, memoryId, estimateSize],
   );
 
   return { parentRef, lanes, rowCount, scrollMargin, virtualizer, measureRow };

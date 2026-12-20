@@ -261,7 +261,7 @@ pub async fn check_series_milestone(conn: &impl ConnectionTrait, user_id: i32) {
 /// sum of `volumes_owned` across the user's library.
 pub async fn check_volume_milestone(conn: &impl ConnectionTrait, user_id: i32) {
     use crate::models::library;
-    use sea_orm::sea_query::Expr;
+    use sea_orm::sea_query::{Expr, ExprTrait};
 
     // Milestone math degrades gracefully on DB trouble: treating the
     // aggregate as 0 means we simply don't fire a new milestone this

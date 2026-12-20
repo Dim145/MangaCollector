@@ -270,13 +270,9 @@ fn proxy_source_to_origin(source: &str) -> &'static str {
 /// might have an upcoming row at vol=20 already; the probe should
 /// start from 21, not from `volumes_owned + 1` which counts only
 /// physically-owned tomes and can lag.
-pub async fn highest_known_vol_num(
-    db: &Db,
-    user_id: i32,
-    mal_id: i32,
-) -> Result<i32, AppError> {
+pub async fn highest_known_vol_num(db: &Db, user_id: i32, mal_id: i32) -> Result<i32, AppError> {
     use sea_orm::QuerySelect;
-    use sea_orm::sea_query::Expr;
+    use sea_orm::sea_query::{Expr, ExprTrait};
     let row: Option<Option<i32>> = VolumeEntity::find()
         .select_only()
         .column_as(Expr::col(volume::Column::VolNum).max(), "max_vol")
@@ -300,7 +296,7 @@ pub async fn highest_known_vol_num_globally(
     users: &[i32],
 ) -> Result<i32, AppError> {
     use sea_orm::QuerySelect;
-    use sea_orm::sea_query::Expr;
+    use sea_orm::sea_query::{Expr, ExprTrait};
     if users.is_empty() {
         return Ok(0);
     }
@@ -439,10 +435,9 @@ pub async fn reconcile_user(
                             volume::Column::MalId,
                             volume::Column::VolNum,
                         ])
-                        .target_and_where(
-                            sea_orm::sea_query::Expr::col(volume::Column::MalId)
-                                .is_not_null(),
-                        )
+                        .target_and_where(sea_orm::sea_query::ExprTrait::is_not_null(
+                            sea_orm::sea_query::Expr::col(volume::Column::MalId),
+                        ))
                         .do_nothing()
                         .to_owned(),
                     )
@@ -662,10 +657,9 @@ pub async fn list_user_calendar(
 /// so we collapse on `(mal_id, name)` to dedupe — distinct mal_ids
 /// with the same name (rare) still get separate lookups, which is
 /// what we want.
-pub async fn distinct_followed_series(
-    db: &Db,
-) -> Result<Vec<(i32, String)>, AppError> {
+pub async fn distinct_followed_series(db: &Db) -> Result<Vec<(i32, String)>, AppError> {
     use sea_orm::QuerySelect;
+    use sea_orm::sea_query::ExprTrait;
     // SeaORM's distinct + select_only pulls a tight `SELECT DISTINCT
     // mal_id, name FROM user_library` under the hood. Filter on
     // `mal_id > 0` so custom-entry rows (negative mal_id, no

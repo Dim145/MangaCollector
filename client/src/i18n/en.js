@@ -748,7 +748,7 @@ export default {
     autoNameOne: "Box Set Vol {n}",
     autoNameRange: "Box Set Vol {start}–{end}",
     priceLabel: "Total price ({symbol})",
-    pricePerVol: "{amount} {symbol} per volume",
+    pricePerVol: "{amount} per volume",
     storeLabel: "Store",
     storePlaceholder: "Amazon, bookstore…",
     collectorToggle: "Collector edition",
@@ -1363,6 +1363,16 @@ export default {
     currencyPreview: "Preview",
     currencyUSD: "US Dollar",
     currencyEUR: "Euro",
+    currencyJPY: "Japanese Yen",
+    currencyConfirmTitle: "Switch to {code}?",
+    currencyConfirmBody:
+      "{count} saved prices will keep exactly the same numbers. They are not converted: only the symbol and the decimals change.",
+    currencyConfirmBodyOne:
+      "1 saved price will keep exactly the same number. It is not converted: only the symbol and the decimals change.",
+    currencyConfirmExample: "A price shown as {before} will read {after}.",
+    currencyConfirmAction: "Switch to {code}",
+    currencyNoConversion:
+      "Changing the currency only changes how amounts are written. Stored prices are never converted.",
     titleLanguage: "Title language",
     titleBody: "Which title is preferred when MAL provides alternatives.",
     titleDefault: "Default (MAL)",
@@ -1562,7 +1572,7 @@ export default {
     brandLabel: "MangaCollector · 収集家",
   },
   about: {
-    version: "v2.17.0 · Quicker to open, steadier to use",
+    version: "v2.17.1 · The same shelf, on current foundations",
     heroStart: "Every",
     heroAccent: "volume",
     heroEnd1: ",",

@@ -1,6 +1,6 @@
 [package]
 name = "manga-collector-server"
-version = "2.17.0"
+version = "2.17.1"
 edition = "2024"
 
 [[bin]]
@@ -10,27 +10,23 @@ path = "src/main.rs"
 [dependencies]
 # ── Major-version freezes (re-evaluate periodically) ─────────────────
 #
-# Three direct deps are intentionally pinned BELOW their latest major,
-# because the upgrades are blocked by the rest of the ecosystem:
+# One direct dep is intentionally pinned BELOW its latest major,
+# because the upgrade is blocked by the rest of the ecosystem:
 #
 #   • reqwest @ 0.12 (latest is 0.13)
-#       Held by openidconnect 4.x, which still declares `reqwest ^0.12`.
-#       Bumping reqwest standalone breaks the OIDC stack. Re-evaluate
-#       once openidconnect 5 (or a 4.x release with reqwest 0.13) ships.
+#       Held by openidconnect 4.x: its HTTP client comes from oauth2 5.0,
+#       which still declares `reqwest ^0.12` (re-checked 2026-12 against
+#       openidconnect 4.1.0). Bumping reqwest standalone breaks the OIDC
+#       stack. Re-evaluate once openidconnect 5 (or an oauth2 release
+#       with reqwest 0.13) ships.
 #
-#   • sqlx @ 0.8 / sea-orm @ 1.1 (latest are 0.9-alpha / 2.0-rc)
-#       Both upstreams are pre-release at the time of this commit; we
-#       wait for the stable releases. Most importantly, sea-orm 2.0
-#       requires sqlx 0.9 in lock-step, so they ship together.
+# The two other freezes that used to be listed here were lifted in
+# 2026-12, together because they hold each other: sqlx 0.9 and sea-orm
+# 2.0 are stable, and tower-sessions-sqlx-store 0.16 is the release that
+# speaks both sqlx 0.9 and tower-sessions-core 0.15.
 #
-#   • tower-sessions @ 0.14 (latest is 0.15)
-#       Held by tower-sessions-sqlx-store 0.15, which still depends on
-#       tower-sessions-core ^0.14. Bumping tower-sessions alone splits
-#       the trait impls (PostgresStore implements SessionStore from
-#       core 0.14, the new SessionManagerLayer expects core 0.15).
-#       Re-evaluate once a 0.16 of sqlx-store lands.
-#
-# Every other direct dependency below is at its latest-stable version.
+# Every other direct dependency below is at its latest-stable version —
+# or, for a release less than seven days old, at the one before it.
 
 # Web framework
 #
@@ -44,7 +40,10 @@ path = "src/main.rs"
 #     `use tower::` line. Declaring it as a top-level dep added noise
 #     without giving any new types.
 axum = { version = "0.8", features = ["multipart", "macros", "ws"] }
-tower-http = { version = "0.6", features = [
+# reqwest 0.12 keeps a tower-http 0.6 of its own (redirects only) beside
+# this one; the two unify again the day reqwest moves — see the freeze
+# note above.
+tower-http = { version = "0.7", features = [
     "cors",
     "trace",
     "set-header",
@@ -74,18 +73,33 @@ tokio = { version = "1", features = [
     "signal",
 ] }
 
-# Sessions — tower-sessions-sqlx-store 0.15 still pulls in
-# tower-sessions-core 0.14 (re-verified 2026-05 by attempting a
-# bump: PostgresStore stops implementing SessionStore once core
-# advances to 0.15). Pin tower-sessions to 0.14 to keep the trait
-# impls aligned; bump in lockstep when a 0.16 sqlx-store ships
-# core 0.15 support.
-tower-sessions = "0.14"
-tower-sessions-sqlx-store = { version = "0.15", features = ["postgres"] }
+# Sessions — these two move in lockstep: the store implements
+# `SessionStore` from one exact tower-sessions-core, and the layer in
+# tower-sessions expects the same one. A store on another core compiles
+# its own trait and `SessionManagerLayer::new(store)` stops type-checking
+# (that is what happened when the store's 0.15.1 moved to core 0.15
+# under a `tower-sessions = "0.14"`). 0.16 of the store = core 0.15 +
+# sqlx 0.9.
+tower-sessions = "0.15"
+tower-sessions-sqlx-store = { version = "0.16", features = ["postgres"] }
 
 # Database
-sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "postgres", "chrono", "rust_decimal"] }
-sea-orm = { version = "1.1", features = ["sqlx-postgres", "runtime-tokio-rustls", "macros", "with-chrono", "with-rust_decimal"] }
+#
+# sqlx 0.9 split the old `runtime-tokio-rustls` feature in two. The TLS
+# half is spelled out rather than left to the `tls-rustls` alias: ring,
+# and the webpki root bundle compiled in — the image is `FROM scratch`,
+# there is no system trust store for a `*-native-roots` feature to read.
+#
+# sea-orm 2.0 / sea-query 1.0: an expression's operators (`eq`,
+# `is_not_null`, `max`, `equals`…) are methods of the `ExprTrait` trait,
+# which has to be in scope where one is built. It is implemented for
+# everything that can become an expression — numbers included — so
+# wherever it is in scope `n.max(1)` is ambiguous with `Ord::max`:
+# import it in the function that builds the SQL, or write
+# `std::cmp::max(n, 1)`. Raw statements go through `execute_raw` /
+# `query_one_raw`; the unsuffixed methods now take a sea-query statement.
+sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "chrono", "rust_decimal"] }
+sea-orm = { version = "2.0", features = ["sqlx-postgres", "runtime-tokio-rustls", "macros", "with-chrono", "with-rust_decimal"] }
 
 # OAuth / OIDC
 openidconnect = { version = "4", features = ["reqwest"] }
@@ -148,13 +162,15 @@ chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v4"] }
 
 # 鍵 · API-key hashing (`services::api_keys`). All three are already in
-# the dep graph — sha2/digest via sqlx's SCRAM auth and the aws SDK, hex
-# and subtle alongside them — so declaring them directly adds no code to
-# the build, only the right to call them. Same reasoning as `uuid` above.
+# the dep graph — sha2 0.11 via the aws SDK and openidconnect's curves,
+# hex and subtle alongside them — so declaring them directly adds no
+# code to the build, only the right to call them. Same reasoning as
+# `uuid` above. (sha2 0.10 is in the graph as well, under sqlx's SCRAM
+# auth; whichever line is named here costs nothing.)
 #
 # `subtle` rather than `==` on the digests: the comparison is against a
 # value an attacker supplies, and a constant-time one costs nothing here.
-sha2 = "0.10"
+sha2 = "0.11"
 # Only for `http_cache`: reading a response body's size hint, so a
 # streaming body is never buffered to be hashed. Already in the tree
 # under hyper; this makes the use explicit.
@@ -170,7 +186,7 @@ subtle = "2"
 # reqwest and aws-sdk-s3 notes above). The `auth` feature is deliberately
 # OFF: we authenticate with per-user API keys, not OAuth, so its oauth2 +
 # reqwest dependency would be dead weight in a `FROM scratch` image.
-rmcp = { version = "3.3", default-features = false, features = [
+rmcp = { version = "3.13", default-features = false, features = [
     "server",
     "macros",
     "transport-streamable-http-server",
@@ -224,13 +240,17 @@ tower_governor = "0.8"
 #   1. `native-tls` (transport feature pulls it) — the project is rustls-
 #      only across reqwest, sqlx, and aws-sdk-s3, so we'd never want a
 #      second TLS implementation linked just for Sentry events.
-#   2. `reqwest` transport — sentry 0.48 hardcodes `reqwest 0.13` as its
+#   2. `reqwest` transport — sentry hardcodes `reqwest 0.13` as its
 #      HTTP client, which would shove a SECOND reqwest major into the
 #      binary alongside the 0.12 we hold for openidconnect. Using `ureq`
 #      keeps reqwest single-versioned. Sentry's transport runs on a
 #      background worker thread regardless, so sync ureq is a no-op
 #      perf-wise for the rest of the server.
-sentry = { version = "0.48", default-features = false, features = [
+#   3. `logs` and `metrics` — on by default since 0.49. With `logs` the
+#      tracing integration ships every INFO line to Sentry as a
+#      structured log; nobody asked for that, and it is not what
+#      "error tracking" means to an operator who set a DSN.
+sentry = { version = "0.49", default-features = false, features = [
     "backtrace",
     "contexts",
     "debug-images",
@@ -241,7 +261,7 @@ sentry = { version = "0.48", default-features = false, features = [
     "tracing",
     "anyhow",
 ] }
-sentry-tower = { version = "0.48", features = ["http", "axum", "axum-matched-path"] }
+sentry-tower = { version = "0.49", features = ["http", "axum", "axum-matched-path"] }
 quick-xml = "0.42.0"
 
 [profile.release]

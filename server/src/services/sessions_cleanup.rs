@@ -48,7 +48,7 @@ pub async fn delete_tower_session(
         format!("DELETE FROM {SESSION_TABLE} WHERE id = $1"),
         [session_id.into()],
     );
-    let res = db.execute(stmt).await?;
+    let res = db.execute_raw(stmt).await?;
     Ok(res.rows_affected())
 }
 
@@ -75,7 +75,7 @@ pub async fn upstream_session_alive(
         ),
         [session_id.into()],
     );
-    match db.query_one(stmt).await {
+    match db.query_one_raw(stmt).await {
         Ok(Some(_)) => true,
         // No row OR expired row → session is dead.
         Ok(None) => false,

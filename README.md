@@ -93,7 +93,7 @@ It works **offline-first**, is **installable on iOS / Android / Desktop**, and s
 
 ### Self-hostable observability *(opt-in)*
 - **Umami analytics** — privacy-first pageviews; configured via `UMAMI_HOST` + `UMAMI_WEBSITE_ID` env vars on the **frontend** container. The values are rendered into the nginx-served `index.html` at container start (envsubst), so a single image works for cloud, self-host, and air-gapped deployments
-- **Sentry / Bugsink** — wire-compatible error tracking through a single SDK path; configured via `SENTRY_DSN` *or* `BUGSINK_DSN` on the **backend**. The backend enforces a **mutex** (`SENTRY_DSN` XOR `BUGSINK_DSN`, never both), and the loader fails silently when the configured endpoint is unreachable so a dead DSN can never break the cold-start experience
+- **Sentry / Bugsink** — wire-compatible error tracking through a single SDK path; configured via `SENTRY_DSN` *or* `BUGSINK_DSN` on the **backend**. The backend enforces a **mutex** (`SENTRY_DSN` XOR `BUGSINK_DSN`, never both), and the loader fails silently when the configured endpoint is unreachable so a dead DSN can never break the cold-start experience. The browser SDK is `@sentry/browser` 11, which Sentry supports against self-hosted **26.4.2 or later**; it is told explicitly to collect no IP address, cookie, request body or query string, and — only if `FRONTEND_SENTRY_TRACES_SAMPLE_RATE` is above zero — sends traces as streamed spans
 - All four variables are unset by default; absence silently disables the corresponding integration
 
 ---
@@ -103,32 +103,32 @@ It works **offline-first**, is **installable on iOS / Android / Desktop**, and s
 ### Frontend
 | Layer | Tooling |
 |---|---|
-| UI | **React 19.2** + **Vite 8** (Rolldown bundler — production builds in ≈400 ms) |
+| UI | **React 19** + **Vite 8** (Rolldown bundler — production builds in ≈400 ms) |
 | Styling | **Tailwind CSS v4** (CSS-first config), custom OKLCH palette, custom Fraunces + Instrument Sans + JetBrains Mono + Noto Serif JP type stack |
 | Routing | React Router 7 (lazy-loaded routes via `React.lazy`) |
 | Server state | **TanStack Query 5** (offline-first network mode) + WebSocket-driven invalidations |
-| Local cache | **Dexie 9** (IndexedDB) + `dexie-react-hooks` — library, volumes, settings, seals, streak, bulk-mark outbox |
-| Charts | Recharts 3 |
+| Local cache | **Dexie 4** (IndexedDB) + `dexie-react-hooks` — library, volumes, settings, seals, streak, bulk-mark outbox |
+| Charts | Plain SVG, in-house (`components/analytics/charts/`) — bars, rings, keyboard path, hidden data table |
 | Virtualization | `@tanstack/react-virtual` (windowed manga grid past 100 entries, overscan tuned for View Transitions compatibility) |
-| PWA | `vite-plugin-pwa` (peer-dep override against Vite 8 until upstream 1.3.0 lands) + Workbox runtime caching (MAL CDN, user posters) |
+| PWA | `vite-plugin-pwa` 2 + Workbox runtime caching (MAL CDN, user posters) |
 | Barcode | Native `BarcodeDetector` API with the **`barcode-detector`** WASM polyfill as a unified fallback |
 | i18n | Custom `I18nProvider` + `useT` hook, 3 dictionaries — each language is its own lazy-loaded code-split chunk; a custom Vite plugin injects `<link rel="modulepreload">` for the active language at HTML parse time so the lazy-load adds no RTT cost |
 | Animation | View Transitions API (browsers that support it) + WAAPI for ceremony / micro-interactions |
 | Observability *(opt-in)* | Umami analytics (frontend, runtime-configured via envsubst at nginx start) + wire-compatible Sentry/Bugsink SDK (backend, mutex-enforced) |
-| Build / lint | Node 24 (via nvm — `.nvmrc` provided), ESLint 10, Prettier 3.8 |
+| Build / lint | Node 24 (via nvm — `.nvmrc` provided), ESLint 10, Prettier 3 |
 
 ### Backend
 | Layer | Tooling |
 |---|---|
-| Language / runtime | **Rust 2024 edition** (rustc ≥ 1.85), Tokio async runtime |
-| Web framework | **Axum 0.8** (with `ws` feature) + tower-http 0.6 + `tower_governor` 0.8 (rate-limiting) |
-| ORM | **SeaORM 1.1** wrapping **sqlx 0.8** (PostgreSQL, rustls, with-chrono, with-rust_decimal) |
-| Sessions | tower-sessions 0.14 + tower-sessions-sqlx-store 0.15 (PostgreSQL-backed) |
+| Language / runtime | **Rust 2024 edition** (toolchain pinned to 1.100 in `server/rust-toolchain.toml`), Tokio async runtime |
+| Web framework | **Axum 0.8** (with `ws` feature) + tower-http 0.7 + `tower_governor` 0.8 (rate-limiting) |
+| ORM | **SeaORM 2.0** wrapping **sqlx 0.9** (PostgreSQL, rustls, with-chrono, with-rust_decimal) |
+| Sessions | tower-sessions 0.15 + tower-sessions-sqlx-store 0.16 (PostgreSQL-backed) |
 | Realtime | Axum WebSocket handler at `/api/ws` — per-user broadcast for cross-device cache invalidation |
 | Auth | **openidconnect 4** (Google OAuth 2.0 *or* generic OpenID Connect, configurable via `AUTH_MODE`) |
 | Cache (optional) | Redis 8 via `redis` 1.2 + `deadpool-redis` 0.23 — disabled at runtime if `REDIS_URL` is unset |
 | Storage | aws-sdk-s3 1.x (MinIO / S3-compatible) **or** local filesystem fallback |
-| TLS | **Rustls** with `aws-lc-rs` everywhere (`reqwest`, `aws-sdk-s3`, `sqlx`, `sea-orm`) — no OpenSSL in the dependency tree |
+| TLS | **Rustls** everywhere (`reqwest`, `aws-sdk-s3`, `sqlx`, `sea-orm`) — no OpenSSL in the dependency tree |
 | HTTP client | reqwest 0.12 (rustls-tls, default features off) |
 | Errors | thiserror 2 + anyhow 1 |
 | Logging | tracing + tracing-subscriber |
@@ -183,7 +183,7 @@ It works **offline-first**, is **installable on iOS / Android / Desktop**, and s
 ### Prerequisites
 - **Docker** (with BuildKit, default since v23) **or**
 - **Node 24** (via [nvm](https://github.com/nvm-sh/nvm) — a `.nvmrc` is provided in `client/`)
-- **Rust 1.85+** (a `rust-toolchain.toml` is provided in `server/`)
+- **Rust 1.100** (pinned by the `rust-toolchain.toml` in `server/`; rustup installs it on the first `cargo` call)
 - **PostgreSQL 15** (only if running the server outside Docker)
 
 ### Full stack (recommended)

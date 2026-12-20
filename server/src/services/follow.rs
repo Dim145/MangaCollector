@@ -14,8 +14,8 @@
 //!   - Self-follow is rejected at the DB level via a CHECK constraint.
 
 use sea_orm::{
-    ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QuerySelect, Set,
-    sea_query::{Alias, Expr, OnConflict, Query},
+    ColumnTrait, EntityTrait, QueryFilter, QuerySelect, Set,
+    sea_query::{Alias, Expr, ExprTrait, OnConflict, Query},
 };
 
 use crate::db::Db;
@@ -190,7 +190,11 @@ pub async fn feed(db: &Db, follower_id: i32, limit: u64) -> Result<Vec<FeedEntry
     // genre strings, which SQL can't do), so it prunes rows the LIMIT has
     // already picked. Over-fetch so a feed full of hidden series still
     // fills a page; the cap keeps the worst case bounded.
-    let fetch = (limit * 4).min(FEED_LIMIT_MAX * 4);
+    // `std::cmp::min`, not `.min()`: with sea-query's `ExprTrait` in scope
+    // (it is what gives `Expr` its operators) the method is ambiguous on a
+    // number — the trait is implemented for everything that can become an
+    // expression.
+    let fetch = std::cmp::min(limit * 4, FEED_LIMIT_MAX * 4);
 
     use sea_orm::FromQueryResult;
     #[derive(FromQueryResult)]
