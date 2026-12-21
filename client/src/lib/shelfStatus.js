@@ -6,7 +6,7 @@
  * Automatic series (no `collection_status`) follow ownership exactly as
  * they always did. See `collectionStatus.js` for the override itself.
  */
-import { isStopped } from "@/lib/collectionStatus.js";
+import { isDropped, isStopped } from "@/lib/collectionStatus.js";
 import { seriesIsComplete, wantedVolumes } from "@/lib/gaps.js";
 
 /**
@@ -43,4 +43,15 @@ export function isWishlist(series) {
  */
 export function isComplete(series, skipped = 0) {
   return seriesIsComplete(series, skipped);
+}
+
+/**
+ * Upcoming (来): a series with an announced tome on the horizon —
+ * unless the reader dropped it. A dropped series leaves the
+ * forward-looking lists (Upcoming here; the calendar and the nightly
+ * sweep on the server) the way a closed edition does. A paused series
+ * stays: it is expected back.
+ */
+export function isUpcoming(series, announced = 0) {
+  return announced > 0 && !isDropped(series);
 }

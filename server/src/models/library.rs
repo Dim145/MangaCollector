@@ -85,6 +85,14 @@ pub fn collection_is_stopped(status: Option<&str>) -> bool {
     matches!(status, Some("paused") | Some("dropped"))
 }
 
+/// Has the reader stopped collecting this series for good? A dropped
+/// series leaves the places that look forward — Upcoming, the calendar
+/// and the nightly sweep — the way a closed edition does. A paused one
+/// stays in them: it is expected back.
+pub fn collection_is_dropped(status: Option<&str>) -> bool {
+    matches!(status, Some("dropped"))
+}
+
 /// Is this edition finished, one way or the other? A series nobody will
 /// print another volume of should not be advertised as nearly complete,
 /// nor swept for upcoming releases.
@@ -655,7 +663,10 @@ mod publication_status_tests {
 
 #[cfg(test)]
 mod collection_status_tests {
-    use super::{COLLECTION_STATUSES, collection_is_stopped, normalize_collection_status};
+    use super::{
+        COLLECTION_STATUSES, collection_is_dropped, collection_is_stopped,
+        normalize_collection_status,
+    };
 
     #[test]
     fn accepts_both_states_and_clears_on_empty() {
@@ -695,6 +706,15 @@ mod collection_status_tests {
         assert!(collection_is_stopped(Some("paused")));
         assert!(collection_is_stopped(Some("dropped")));
         assert!(!collection_is_stopped(None));
+    }
+
+    #[test]
+    fn only_dropped_is_dropped() {
+        assert!(collection_is_dropped(Some("dropped")));
+        // Paused is expected back, so the forward-looking surfaces
+        // (Upcoming, the calendar, the sweep) keep it.
+        assert!(!collection_is_dropped(Some("paused")));
+        assert!(!collection_is_dropped(None));
     }
 }
 

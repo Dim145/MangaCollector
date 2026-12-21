@@ -37,7 +37,12 @@ import { filterAdultGenreIfNeeded } from "@/utils/library.js";
 import { DEFAULT_SORT, normalizeSort, sortLibrary } from "@/utils/librarySort.js";
 import { skippedCounts } from "@/lib/gaps.js";
 import { isStopped } from "@/lib/collectionStatus.js";
-import { isComplete, isOngoing, isWishlist } from "@/lib/shelfStatus.js";
+import {
+  isComplete,
+  isOngoing,
+  isUpcoming,
+  isWishlist,
+} from "@/lib/shelfStatus.js";
 import { computeLibraryStats } from "@/utils/libraryStats.js";
 import { useLang, useT } from "@/i18n/index.jsx";
 import { announce } from "@/lib/announce.js";
@@ -433,8 +438,11 @@ export default function Dashboard() {
       // 来 · Series with ≥1 announced-but-not-yet-released tome —
       // the calendar's "this is on the horizon" axis surfaced as a
       // dashboard filter so the user can drill in from the library
-      // grid without leaving the page.
-      result = result.filter((m) => (upcomingByMal.get(m.mal_id) ?? 0) > 0);
+      // grid without leaving the page. A dropped series leaves it
+      // (収): the reader will not buy that tome, whoever prints it.
+      result = result.filter((m) =>
+        isUpcoming(m, upcomingByMal.get(m.mal_id) ?? 0),
+      );
     }
     // Tag intersection — AND logic. Each series must carry every selected
     // tag. Genres are trimmed at read time so "  Romance " matches "Romance".

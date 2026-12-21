@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isDropped, isStopped } from "./collectionStatus.js";
-import { isComplete, isOngoing, isWishlist } from "./shelfStatus.js";
+import { isComplete, isOngoing, isUpcoming, isWishlist } from "./shelfStatus.js";
 
 /*
  * 棚 · The collection status (収) only decides where a series is
@@ -90,5 +90,20 @@ describe("Complete", () => {
     expect(isComplete(series({ volumes_owned: 20, collection_status: "paused" }))).toBe(
       true,
     );
+  });
+});
+
+describe("Upcoming", () => {
+  it("needs an announced tome on the horizon", () => {
+    expect(isUpcoming(series(), 1)).toBe(true);
+    expect(isUpcoming(series(), 0)).toBe(false);
+  });
+
+  it("leaves a dropped series out, however many tomes are announced", () => {
+    expect(isUpcoming(series({ collection_status: "dropped" }), 3)).toBe(false);
+  });
+
+  it("keeps a paused series in — it is expected back", () => {
+    expect(isUpcoming(series({ collection_status: "paused" }), 1)).toBe(true);
   });
 });
