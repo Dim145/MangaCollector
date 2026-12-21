@@ -74,7 +74,7 @@ human reader and are ignored on import (`build_export` writes them,
 `review?`, `review_public`, `author?` (the *name* — author ids are per
 instance; the importer resolves the text through
 `author::resolve_author_from_text_tx`), `created_on?`, `modified_on?`,
-`reading_status?`, `publication_status?`, `collection_status?` (`paused` / `dropped`; absent is Automatic), `started_reading_at?`, `finished_reading_at?`,
+`reading_status?`, `publication_status?`, `collection_status` (`paused` / `dropped` / `null`; always written, `null` is Automatic, and a bundle from before the field omits it), `started_reading_at?`, `finished_reading_at?`,
 `times_read`, `volumes_detail[]`, `coffrets[]`.
 
 `ExportVolume`: `vol_num`, `owned`, `price?`, `store?`, `collector`,
@@ -293,8 +293,9 @@ bundle to `/api/user/import`.
   (DB default `manual`); missing `created_on` / `modified_on` become
   `now()` (a v1 bundle turns into "added today"); an unknown
   `condition` or `reading_status` is dropped rather than rejected;
-  a `replace` import keeps the live series' `collection_status` when the
-  bundle names none (an older bundle must not silently un-pause a series);
+  a `replace` import keeps the live series' `collection_status` only when
+  the bundle omits the field (an older bundle must not silently un-pause a
+  series); an explicit `null` restores Automatic, as the bundle says;
   `volumes_owned` is clamped to `volumes`.
 - **External bundles have no volume rows.** `volumes_detail` is empty,
   so the importer synthesises `1..=volumes` and marks the first
