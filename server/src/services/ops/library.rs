@@ -10,7 +10,7 @@ use crate::models::library::{
     AddCustomRequest, AddFromMangadexRequest, AddLibraryRequest, LibraryEntry, UpdateLibraryRequest,
 };
 use crate::services::realtime::SyncKind;
-use crate::services::{cover_pool, library, releases, settings as settings_svc};
+use crate::services::{cover_pool, library, mangadex_api, releases, settings as settings_svc};
 use crate::state::AppState;
 
 use super::fan_out;
@@ -127,6 +127,46 @@ pub async fn refresh_from_mangadex(
     .await?;
     fan_out(state, user_id, &origin, Some(mal_id), &[SyncKind::Library]).await;
     Ok(out)
+}
+
+/// The series' MangaDex link, found and recorded the first time a MAL
+/// series without one asks for its per-volume covers.
+///
+/// A write behind a GET, so it publishes like every other: `Library`, with
+/// no originating client, because the device that asked holds the row in
+/// Dexie without the link just as much as the others do. Best effort: a
+/// MangaDex that is slow (5 s, its pacing wait included), down or unsure,
+/// or a database error, answers `None` and the covers are served unlinked.
+pub async fn link_mangadex(state: &AppState, user_id: i32, mal_id: i32) -> Option<String> {
+    if mal_id <= 0 {
+        return None;
+    }
+    let lookup = |name: String| async move {
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            mangadex_api::find_id_by_mal_id(
+                &state.http_client,
+                state.cache.as_deref(),
+                mal_id,
+                &name,
+            ),
+        )
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .flatten()
+    };
+    match library::link_mangadex_if_unset(&state.db, user_id, mal_id, lookup).await {
+        Ok(library::MangadexLink::Linked(id)) => {
+            fan_out(state, user_id, &None, Some(mal_id), &[SyncKind::Library]).await;
+            Some(id)
+        }
+        Ok(link) => link.id(),
+        Err(e) => {
+            tracing::warn!(error = %e, mal_id, "mangadex link not recorded");
+            None
+        }
+    }
 }
 
 /// Point the series' cover at an arbitrary URL.

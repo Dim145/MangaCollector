@@ -167,10 +167,19 @@ pub async fn list_volume_covers(
         .next()
         .ok_or_else(|| AppError::NotFound("Library entry not found".into()))?;
 
+    // A MAL series with no MangaDex link (added before linking existed, or
+    // when MangaDex was slow at add time) is linked now, once, if MangaDex
+    // names it uniquely. The link is kept, so later views need no search,
+    // and published, so every device's copy of the row learns it.
+    let mangadex_id = match entry.mangadex_id {
+        Some(id) => Some(id),
+        None => ops::library::link_mangadex(&state, user.id, mal_id).await,
+    };
+
     let covers = cover_pool::fetch_volume_covers(
         &state.http_client,
         state.cache.as_deref(),
-        entry.mangadex_id.as_deref(),
+        mangadex_id.as_deref(),
     )
     .await;
 
