@@ -52,11 +52,14 @@ function Manga({
   const completion = total > 0 ? Math.min(100, (owned / total) * 100) : 0;
   const blur = hasToBlurImage(manga, adult_content_level);
   // 収 · A series the reader paused or dropped is listed apart from
-  // Ongoing and Wishlist; a dropped one is never "complete", whatever it
-  // holds. Counts, bar and ownership are untouched.
+  // Ongoing and Wishlist. Completeness is ownership alone: a dropped
+  // series that holds every tome is complete (the bar, the filters and
+  // the counts all say so), while the corner badge below still gives
+  // its one slot to the reader's override word first. Counts, bar and
+  // ownership are untouched.
   const stopped = isStopped(manga);
   const stoppedOption = stopped ? collectionOption(manga.collection_status) : null;
-  const complete = total > 0 && owned >= total && !isDropped(manga);
+  const complete = total > 0 && owned >= total;
   // 来 · "Caught up · next volume coming" surfacing.
   //
   // The most useful upcoming-info moment for a reader is the one
@@ -74,7 +77,10 @@ function Manga({
   // user already has volumes to buy first; piling another date on
   // top would just add visual noise to a card that's already in
   // the "in-progress" state.
-  const showNextUpcoming = complete && nextUpcoming?.release_date_ms;
+  // A dropped series is complete but not "caught up": its reader
+  // stopped for good, so an announced tome is not surfaced for it.
+  const showNextUpcoming =
+    complete && !isDropped(manga) && nextUpcoming?.release_date_ms;
   const nextDateLabel = showNextUpcoming
     ? formatNextDate(nextUpcoming.release_date_ms, lang)
     : null;

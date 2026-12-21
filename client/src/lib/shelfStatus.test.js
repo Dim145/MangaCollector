@@ -76,10 +76,14 @@ describe.each(["paused", "dropped"])("a %s series", (status) => {
 });
 
 describe("Complete", () => {
-  it("is never granted to a dropped series, whatever it holds", () => {
+  it("is granted on ownership alone, dropped included", () => {
     const full = series({ volumes_owned: 20 });
     expect(isComplete(full)).toBe(true);
-    expect(isComplete({ ...full, collection_status: "dropped" })).toBe(false);
+    // A dropped series that holds every tome is complete: finishing
+    // is a fact about the shelf, not about the reader's intentions.
+    expect(isComplete({ ...full, collection_status: "dropped" })).toBe(true);
+    // …and one that does not hold them all is not, like any other.
+    expect(isComplete(series({ collection_status: "dropped" }))).toBe(false);
   });
 
   it("stays true for a paused series with every tome", () => {

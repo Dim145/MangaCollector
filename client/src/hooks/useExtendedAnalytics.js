@@ -207,9 +207,10 @@ export function useExtendedAnalytics({
     for (const m of lib) {
       if ((m.volumes ?? 0) <= 0) continue;
       if ((m.volumes_owned ?? 0) < (m.volumes ?? 0)) continue;
-      // 収 · A dropped series is never "complete", so it is not one of
-      // the fully owned series the ratio is taken over.
-      if (isDropped(m)) continue;
+      // 収 · Fully owned is a fact about the shelf, so a dropped series
+      // that holds every tome is one of the series the ratio is taken
+      // over — unlike the completion rate above, which only ever
+      // measures the collection still being collected.
       fullyOwnedCount += 1;
       const ownedVols = ownedBySeries.get(m.mal_id) ?? [];
       // Edge case: legacy rows where `volumes_owned >= volumes` but

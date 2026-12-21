@@ -23,10 +23,14 @@
  * published tome, which is what every caller did before the column
  * existed.
  *
- * 収 · A series the reader dropped (`collection_status`) has stopped
- * being part of the collection they are completing: it leaves the
- * completion percentage, on both sides, and is never counted among the
- * finished series. Its tomes still count in `totalOwned` /
+ * 収 · Two different questions live here, and a dropped series
+ * (`collection_status`) answers them differently. Whether a series is
+ * finished is a fact about the shelf: `seriesComplete` is purely
+ * ownership-derived, so a dropped series holding every tome counts,
+ * exactly as its Complete badge says. The completion *rate* is a
+ * progress metric over the collection still being collected, so a
+ * dropped series leaves it on both sides (`activeOwned` /
+ * `activeVolumes`). Its tomes still count in `totalOwned` /
  * `totalVolumes` — those are what is physically on the shelf, and 5 / 20
  * stays 5 / 20. A paused series stays in everything: it is expected back.
  *
@@ -59,10 +63,10 @@ export function computeLibraryStats(
     const o = m?.volumes_owned ?? 0;
     totalVolumes += v;
     totalOwned += o;
+    if (v > 0 && o >= v) seriesComplete += 1;
     if (!isDropped(m)) {
       activeOwned += o;
       activeVolumes += v;
-      if (v > 0 && o >= v) seriesComplete += 1;
     }
     for (const g of m?.genres ?? []) {
       const trimmed = String(g).trim();

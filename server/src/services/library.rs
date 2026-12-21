@@ -1523,9 +1523,12 @@ fn flip_author_name(raw: &str) -> String {
 ///
 /// Inventory and completion are kept apart (収): `volumes_tracked` and
 /// `volumes_owned` count every series, a dropped one included, because
-/// those tomes are on the shelf; `series_complete` counts only series
-/// still being collected, since one the reader dropped is no longer a
-/// collection they are finishing. The same rule as the screens.
+/// those tomes are on the shelf; `series_complete` is the same
+/// per-series fact the screens show — purely ownership-derived, so a
+/// dropped series holding every tome counts as complete. (The
+/// completion *rate* is a different metric, over the collection still
+/// being collected; it lives in the client's stats and is not computed
+/// here.)
 pub fn library_totals(rows: &[LibraryEntry]) -> serde_json::Value {
     let mut by_status: std::collections::BTreeMap<String, usize> =
         std::collections::BTreeMap::new();
@@ -1542,10 +1545,7 @@ pub fn library_totals(rows: &[LibraryEntry]) -> serde_json::Value {
             .or_default() += 1;
         tracked += i64::from(row.volumes.max(0));
         owned += i64::from(row.volumes_owned.max(0));
-        if row.volumes > 0
-            && row.volumes_owned >= row.volumes
-            && !crate::models::library::collection_is_dropped(row.collection_status.as_deref())
-        {
+        if row.volumes > 0 && row.volumes_owned >= row.volumes {
             complete += 1;
         }
     }
@@ -1856,7 +1856,7 @@ mod library_totals_tests {
     }
 
     #[test]
-    fn a_dropped_series_is_inventory_but_never_complete() {
+    fn a_dropped_series_is_inventory_and_complete_when_fully_owned() {
         let rows = [
             entry(10, 10, None),
             entry(10, 4, None),
@@ -1865,7 +1865,9 @@ mod library_totals_tests {
         ];
         let out = library_totals(&rows);
         assert_eq!(out["series"], 4);
-        assert_eq!(out["series_complete"], 1);
+        // Complete is ownership alone: the fully owned dropped series
+        // counts, the half-owned one does not — same as any other row.
+        assert_eq!(out["series_complete"], 2);
         // Everything on the shelf still counts as tracked and owned.
         assert_eq!(out["volumes_tracked"], 48);
         assert_eq!(out["volumes_owned"], 27);

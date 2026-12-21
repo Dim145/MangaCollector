@@ -59,7 +59,11 @@ describe("Manga card and the collection status", () => {
     expect(screen.getByText("Wishlist")).toBeInTheDocument();
   });
 
-  it("never calls a fully owned dropped series Complete", () => {
+  it("keeps the Dropped word on a fully owned dropped series", () => {
+    // The card's one badge slot belongs to the reader's override, for
+    // dropped as for paused: completeness shows in the full bar and
+    // the 20 / 20 counter, and in the Complete filter — not by taking
+    // the badge back.
     card({ collection_status: "dropped", volumes_owned: 20 });
     expect(screen.getByText("Dropped")).toBeInTheDocument();
     expect(screen.queryByText("Complete")).not.toBeInTheDocument();

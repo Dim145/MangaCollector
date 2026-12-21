@@ -4,9 +4,11 @@ import { useExtendedAnalytics } from "./useExtendedAnalytics.js";
 
 /*
  * 収 · A dropped series stays in the inventory figures (owned volumes,
- * series count) but leaves the completion figures on both sides, so a
- * stopped 5-of-20 does not drag its author's or publisher's percentage
- * down, and is never one of the "fully owned" series.
+ * series count) but leaves the author/publisher completion percentages
+ * on both sides, so a stopped 5-of-20 does not drag its author's or
+ * publisher's percentage down. Fully owned is a fact about the shelf,
+ * though: a dropped series holding every tome is one of the
+ * "fully owned" series the read-through ratio is taken over.
  */
 
 const author = { id: 1, mal_id: 10, name: "Oda" };
@@ -59,12 +61,12 @@ describe("useExtendedAnalytics and the collection status", () => {
     expect(out.authors[0].completionPct).toBe(50);
   });
 
-  it("does not take a dropped series as one of the fully owned", () => {
+  it("takes a fully owned dropped series as one of the fully owned", () => {
     const out = run(
       [series(1, 10, 10), series(2, 5, 5, { collection_status: "dropped" })],
       volumes,
     );
-    expect(out.dokuhaRatio.total).toBe(1);
+    expect(out.dokuhaRatio.total).toBe(2);
   });
 
   it("is unchanged without any status", () => {

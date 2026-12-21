@@ -269,8 +269,9 @@ describe("with volumes the reader skipped", () => {
 });
 
 /*
- * 収 · A dropped series leaves the percentage and the finished-series
- * count, and nothing else: what is on the shelf is still on the shelf.
+ * 収 · A dropped series leaves the percentage, and nothing else: the
+ * finished-series count is ownership alone, and what is on the shelf
+ * is still on the shelf.
  */
 describe("computeLibraryStats and the collection status", () => {
   const library = (extra) => [
@@ -299,12 +300,19 @@ describe("computeLibraryStats and the collection status", () => {
     expect(stats.completionRate).toBe(75);
   });
 
-  it("does not count a dropped series as completed", () => {
+  it("counts a dropped series as completed when it holds every tome", () => {
     const stats = computeLibraryStats(
       library([{ volumes: 8, volumes_owned: 8, collection_status: "dropped" }]),
     );
-    expect(stats.seriesComplete).toBe(1);
+    // The base library contributes one finished series of its own.
+    expect(stats.seriesComplete).toBe(2);
     expect(stats.totalOwned).toBe(23);
+    // …but a dropped series missing tomes is no more complete than
+    // any other unfinished one.
+    const partial = computeLibraryStats(
+      library([{ volumes: 8, volumes_owned: 5, collection_status: "dropped" }]),
+    );
+    expect(partial.seriesComplete).toBe(1);
   });
 
   it("does not let a dropped series raise the percentage either", () => {

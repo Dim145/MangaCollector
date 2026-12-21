@@ -6,7 +6,7 @@
  * Automatic series (no `collection_status`) follow ownership exactly as
  * they always did. See `collectionStatus.js` for the override itself.
  */
-import { isDropped, isStopped } from "@/lib/collectionStatus.js";
+import { isStopped } from "@/lib/collectionStatus.js";
 import { seriesIsComplete, wantedVolumes } from "@/lib/gaps.js";
 
 /**
@@ -34,10 +34,13 @@ export function isWishlist(series) {
 }
 
 /**
- * Complete (完): every wanted tome owned. A dropped series is never
- * counted as completed, whatever it holds: it is not the collection
- * being finished. A paused one is, since nothing is missing.
+ * Complete (完): every wanted tome owned. Completeness is a fact about
+ * the shelf, so it is purely ownership-derived: a dropped series that
+ * holds every tome is complete, and wears the badge next to its
+ * Dropped chip. Whether dropped series count toward the collection's
+ * completion *rate* is a separate question, answered in
+ * `utils/libraryStats.js` — they do not.
  */
 export function isComplete(series, skipped = 0) {
-  return !isDropped(series) && seriesIsComplete(series, skipped);
+  return seriesIsComplete(series, skipped);
 }

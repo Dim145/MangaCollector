@@ -786,11 +786,15 @@ stateless), so an AI client can read and curate one account's collection.
   flag. Paused and Dropped leave the Ongoing and Wishlist filters (and the
   public wishlist, via `users::wishlist_gate_open`) and the gap
   suggestions, and appear under the dashboard's 止 Stopped tab and in All.
-  Dropped alone leaves the completion percentage and the finished-series
-  counts (`computeLibraryStats`, the per-author / per-publisher figures,
-  the snapshot capture, the seals, MCP `library_stats`) and is never
-  "Complete"; its owned / total and every inventory count stay the
-  physical truth. The
+  Completeness itself is a fact about the shelf, so it stays purely
+  ownership-derived: a dropped series holding every tome is "Complete"
+  (badge, finished-series counts in `computeLibraryStats`, the snapshot
+  capture, the seals, MCP `library_stats`) and keeps its Dropped chip
+  alongside. What Dropped alone leaves is the completion *rate* — the
+  percentage in `computeLibraryStats` and the per-author / per-publisher
+  figures measure progress across the series still being collected, so
+  a dropped series adds nothing to either side of them; its owned /
+  total and every inventory count stay the physical truth. The
   vocabulary is `models::library::COLLECTION_STATUSES` and
   `client/src/lib/collectionStatus.js`, the shelf rules are in
   `client/src/lib/shelfStatus.js`. Only `apply_library_patch` writes it

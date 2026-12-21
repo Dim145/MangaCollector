@@ -328,7 +328,7 @@ impl McMcp {
     }
 
     #[tool(
-        description = "Counts across the whole library: how many series, how many tomes are tracked and how many of those are owned, the split by reading status, and how many series are complete (a series you dropped never counts as complete, though its tomes still count as tracked and owned). These are row counts, not estimates — no prices, no percentages whose definition could be argued with.",
+        description = "Counts across the whole library: how many series, how many tomes are tracked and how many of those are owned, the split by reading status, and how many series are complete (complete is ownership alone: a series you dropped counts when you hold every tome, and its tomes count as tracked and owned either way). These are row counts, not estimates — no prices, no percentages whose definition could be argued with.",
         annotations(title = "Library stats", read_only_hint = true, idempotent_hint = true)
     )]
     async fn library_stats(
