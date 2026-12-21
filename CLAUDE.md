@@ -801,8 +801,9 @@ stateless), so an AI client can read and curate one account's collection.
   the 積 counter, and brings its own ink because a cover can be white.
   The vocabulary is `models::library::COLLECTION_STATUSES` and
   `client/src/lib/collectionStatus.js`, the shelf rules are in
-  `client/src/lib/shelfStatus.js`. Only `apply_library_patch` writes it
-  (refreshes from MAL / MangaDex set named columns and never touch it),
+  `client/src/lib/shelfStatus.js`. Only `apply_library_patch`
+  and the archive importer write it (refreshes from MAL / MangaDex set
+  named columns and never touch it),
   it passes the same four client whitelists as `publication_status`, and
   a `replace` import keeps the live value when the bundle carries none.
 - A place can carry a **photo of the shelf itself** (`locations.photo_updated_at`

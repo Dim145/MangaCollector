@@ -293,9 +293,10 @@ bundle to `/api/user/import`.
   (DB default `manual`); missing `created_on` / `modified_on` become
   `now()` (a v1 bundle turns into "added today"); an unknown
   `condition` or `reading_status` is dropped rather than rejected;
-  a `replace` import keeps the live series' `collection_status` only when
-  the bundle omits the field (an older bundle must not silently un-pause a
-  series); an explicit `null` restores Automatic, as the bundle says;
+  a `replace` import keeps the live series' `collection_status` when the
+  bundle omits the field or names a status this build does not know
+  (neither may silently un-pause a series); an explicit `null` restores
+  Automatic, as the bundle says;
   `volumes_owned` is clamped to `volumes`.
 - **External bundles have no volume rows.** `volumes_detail` is empty,
   so the importer synthesises `1..=volumes` and marks the first
