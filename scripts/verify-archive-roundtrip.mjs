@@ -70,6 +70,8 @@ async function enrich(c) {
     reading_status: "paused",
     // 版 · the edition's own state, which MAL cannot know
     publication_status: "stopped",
+    // 収 · the collection override, which MAL cannot know either
+    collection_status: "paused",
     started_reading_at: "2025-01-15",
     finished_reading_at: null,
     times_read: 1,
@@ -200,7 +202,7 @@ async function enrich(c) {
 const SERIES_FIELDS = ["name", "volumes", "volumes_owned", "image_url_jpg", "genres", "mangadex_id",
   "publisher", "edition", "review", "review_public", "author_name", "created_on", "modified_on",
   "reading_status", "started_reading_at", "finished_reading_at", "times_read",
-  "publication_status"];
+  "publication_status", "collection_status"];
 const VOLUME_FIELDS = ["vol_num", "owned", "price", "store", "collector", "wanted", "read_at", "notes",
   "release_date", "release_isbn", "release_url", "origin", "announced_at",
   "loaned_to", "loaned_to_user_id", "loan_started_at", "loan_due_at", "in_coffret", "created_on", "modified_on",

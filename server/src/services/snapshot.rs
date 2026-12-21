@@ -69,6 +69,9 @@ async fn compute_capture_stats(
         series_count += 1;
         total_volumes = total_volumes.saturating_add(r.volumes);
         total_owned = total_owned.saturating_add(r.volumes_owned);
+        // Complete is per-series and ownership-derived: a dropped
+        // series holding every tome counts, like everywhere else this
+        // count is taken. Its tomes count as owned either way.
         if r.volumes > 0 && r.volumes_owned >= r.volumes {
             series_complete += 1;
         }

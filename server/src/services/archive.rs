@@ -192,6 +192,7 @@ pub async fn build_export(db: &Db, user: &User) -> Result<ExportBundle, AppError
             modified_on: Some(row.modified_on),
             reading_status: row.reading_status,
             publication_status: row.publication_status,
+            collection_status: Some(row.collection_status),
             started_reading_at: row.started_reading_at,
             finished_reading_at: row.finished_reading_at,
             times_read: row.times_read,
@@ -731,10 +732,25 @@ pub async fn apply_import_merge(
             }
             continue;
         }
+        // 収 · A replace deletes the live row and writes the bundle's.
+        // The live collection status is read first, because the bundle
+        // may have nothing usable to put in its place: one made before
+        // the field existed says nothing, one from a newer build may
+        // name a status this one does not know, and neither may silently
+        // put a Paused or Dropped series back to Automatic. Which of the
+        // two values wins is `imported_collection_status`'s call.
+        let mut carried_collection_status: Option<String> = None;
         if let Some(live_mal) = existing_mal {
             preview.replaced += 1;
             if !dry_run {
                 let mal = live_mal;
+                carried_collection_status = LibraryEntity::find()
+                    .filter(library::Column::UserId.eq(user.id))
+                    .filter(library::Column::MalId.eq(mal))
+                    .one(&txn)
+                    .await
+                    .map_err(AppError::from)?
+                    .and_then(|row| row.collection_status);
                 crate::services::volume::delete_all_for_user_by_mal_id_tx(&txn, user.id, mal)
                     .await?;
                 CoffretEntity::delete_many()
@@ -883,6 +899,10 @@ pub async fn apply_import_merge(
                 series.reading_status.clone(),
             )
             .unwrap_or(None)),
+            collection_status: Set(imported_collection_status(
+                series.collection_status.clone(),
+                carried_collection_status,
+            )),
             started_reading_at: Set(series.started_reading_at),
             finished_reading_at: Set(series.finished_reading_at),
             times_read: Set(series.times_read.max(0)),
@@ -1152,6 +1172,73 @@ pub async fn apply_import_merge(
     }
 
     Ok(preview)
+}
+
+/// 収 · The collection status a restored series ends up with. The
+/// bundle's field is three-state, like `UpdateLibraryRequest`:
+/// absent (a bundle from before the field) keeps the value the live
+/// series had — carried over by a replace, `None` for a series that is
+/// new here; an explicit `null` means Automatic, so a backup taken
+/// while a series was Automatic restores it to Automatic; a value sets
+/// it. A bundle is attacker-authored, so an unknown status is dropped
+/// rather than failing the import, falling back to the live value.
+fn imported_collection_status(
+    bundle: Option<Option<String>>,
+    live: Option<String>,
+) -> Option<String> {
+    let Some(named) = bundle else { return live };
+    match crate::models::library::normalize_collection_status(named) {
+        Ok(status) => status,
+        Err(_) => live,
+    }
+}
+
+#[cfg(test)]
+mod collection_status_import_tests {
+    use super::imported_collection_status;
+
+    fn s(v: &str) -> Option<String> {
+        Some(v.to_string())
+    }
+
+    fn named(v: &str) -> Option<Option<String>> {
+        Some(Some(v.to_string()))
+    }
+
+    #[test]
+    fn a_bundle_that_says_nothing_keeps_what_the_live_series_had() {
+        assert_eq!(imported_collection_status(None, s("dropped")), s("dropped"));
+        assert_eq!(imported_collection_status(None, s("paused")), s("paused"));
+        // An unusable value is dropped, like a bundle that says nothing.
+        assert_eq!(
+            imported_collection_status(named("bogus"), s("paused")),
+            s("paused")
+        );
+    }
+
+    #[test]
+    fn a_bundle_that_names_a_status_wins() {
+        assert_eq!(
+            imported_collection_status(named("paused"), s("dropped")),
+            s("paused")
+        );
+        assert_eq!(
+            imported_collection_status(named("Dropped"), None),
+            s("dropped")
+        );
+    }
+
+    #[test]
+    fn a_bundle_that_says_automatic_brings_the_series_back() {
+        assert_eq!(imported_collection_status(Some(None), s("dropped")), None);
+        assert_eq!(imported_collection_status(Some(None), s("paused")), None);
+        assert_eq!(imported_collection_status(Some(None), None), None);
+    }
+
+    #[test]
+    fn a_new_series_without_a_status_is_automatic() {
+        assert_eq!(imported_collection_status(None, None), None);
+    }
 }
 
 #[cfg(test)]
@@ -1562,3 +1649,7 @@ mod import_guard_tests {
         assert!(!idx.contains_key(&3));
     }
 }
+
+#[cfg(test)]
+#[path = "archive_collection_status_db_tests.rs"]
+mod collection_status_db_tests;

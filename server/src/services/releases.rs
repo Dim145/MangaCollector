@@ -621,6 +621,12 @@ pub async fn list_user_calendar(
         if crate::models::library::edition_is_closed(lib.publication_status.as_deref()) {
             continue;
         }
+        // 収 · A series the reader dropped leaves the calendar the same
+        // way: they have said they will not buy the next tome, whoever
+        // prints it. A paused series stays — it is expected back.
+        if crate::models::library::collection_is_dropped(lib.collection_status.as_deref()) {
+            continue;
+        }
         // Genres on user_library are stored comma-separated. Match
         // the parsing helper in models::library::LibraryEntry to
         // avoid two divergent split implementations.
@@ -682,6 +688,14 @@ pub async fn distinct_followed_series(db: &Db) -> Result<Vec<(i32, String)>, App
             library_mod::Column::PublicationStatus
                 .is_null()
                 .or(library_mod::Column::PublicationStatus.is_in(["ongoing", "paused"])),
+        )
+        // 収 · The same on the collection axis: a series every reader
+        // dropped is not waiting for a next tome either. Paused stays
+        // in — it is expected back.
+        .filter(
+            library_mod::Column::CollectionStatus
+                .is_null()
+                .or(library_mod::Column::CollectionStatus.is_in(["paused"])),
         )
         .distinct()
         .into_tuple()

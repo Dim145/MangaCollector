@@ -122,6 +122,14 @@ pub struct ExportSeries {
     pub reading_status: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub publication_status: Option<String>,
+    /// 収 · `paused` / `dropped`. Always written, as `null` for
+    /// Automatic, so a restore can tell "the backup says Automatic"
+    /// from "the backup predates the field". Three-state on the way
+    /// in, the way `UpdateLibraryRequest` reads it: absent → the
+    /// importer keeps the live value (a bundle from before the field),
+    /// `null` → Automatic, a value → set it.
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub collection_status: Option<Option<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started_reading_at: Option<chrono::NaiveDate>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -285,6 +293,16 @@ fn default_true() -> bool {
     true
 }
 
+/// Three-state deserializer: omitted / null / value — the same one
+/// `UpdateLibraryRequest` uses, so "the bundle says Automatic" (`null`)
+/// stays distinct from "the bundle predates the field" (omitted).
+fn deserialize_optional_field<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Option::<String>::deserialize(deserializer).map(Some)
+}
+
 #[cfg(test)]
 mod wire_tests {
     use super::*;
@@ -306,6 +324,25 @@ mod wire_tests {
         assert_eq!(v.loaned_to, None);
         assert_eq!(v.release_date, None);
         assert_eq!(v.origin, None);
+    }
+
+    #[test]
+    fn collection_status_is_three_state_and_always_written() {
+        // A v1 bundle predates the field: absent, which the importer
+        // reads as "keep the live value".
+        let mut s: ExportSeries = serde_json::from_str(V1_SERIES).unwrap();
+        assert_eq!(s.collection_status, None);
+        // Automatic is written as an explicit null, so a restore can
+        // bring a series back to Automatic.
+        s.collection_status = Some(None);
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(json.contains("\"collection_status\":null"));
+        let back: ExportSeries = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.collection_status, Some(None));
+        s.collection_status = Some(Some("dropped".into()));
+        let json = serde_json::to_string(&s).unwrap();
+        let back: ExportSeries = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.collection_status, Some(Some("dropped".to_string())));
     }
 
     #[test]

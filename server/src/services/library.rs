@@ -10,8 +10,8 @@ use crate::models::activity::event_types;
 use crate::models::library::{
     self, ActiveModel, AddCustomRequest, AddFromMangadexRequest, AddLibraryRequest, AuthorRef,
     EDITION_MAX_LEN, Entity as LibraryEntity, LibraryEntry, PUBLISHER_MAX_LEN, REVIEW_MAX_LEN,
-    UpdateLibraryRequest, entry_with_author, normalize_publication_status,
-    normalize_reading_status, sanitize_genres, sanitize_label,
+    UpdateLibraryRequest, entry_with_author, normalize_collection_status,
+    normalize_publication_status, normalize_reading_status, sanitize_genres, sanitize_label,
 };
 use crate::models::volume::{self as volume_mod, Entity as VolumeEntity};
 use crate::services::cache::CacheStore;
@@ -1015,18 +1015,7 @@ pub async fn apply_library_patch(
     // publisher / edition / genres / review are independent of the volumes
     // path. Skip the round-trip when none of them are present (the common
     // case for a pure volumes PATCH) — but still commit the volume change.
-    if body.publisher.is_none()
-        && body.edition.is_none()
-        && body.genres.is_none()
-        && body.review.is_none()
-        && body.review_public.is_none()
-        && body.author.is_none()
-        && body.reading_status.is_none()
-        && body.publication_status.is_none()
-        && body.started_reading_at.is_none()
-        && body.finished_reading_at.is_none()
-        && body.times_read.is_none()
-    {
+    if !body.touches_row() {
         txn.commit().await.map_err(AppError::from)?;
         return Ok(());
     }
@@ -1134,6 +1123,12 @@ pub async fn apply_library_patch(
     // 版 · What the edition itself is doing, which MAL cannot know.
     if let Some(raw_status) = body.publication_status {
         active.publication_status = Set(normalize_publication_status(raw_status)?);
+    }
+    // 収 · Whether the reader is still collecting it. Only this column
+    // moves: volumes, ownership, prices, reading data and the wanted /
+    // skipped flags are left exactly as they are.
+    if let Some(raw_status) = body.collection_status {
+        active.collection_status = Set(normalize_collection_status(raw_status)?);
     }
     if let Some(date) = body.started_reading_at {
         active.started_reading_at = Set(date);
@@ -1523,6 +1518,46 @@ fn flip_author_name(raw: &str) -> String {
  *  読 · Reading progression — derived from the volume rows, overridable.
  * ══════════════════════════════════════════════════════════════════ */
 
+/// The headline counts the MCP `library_stats` tool reports, as a pure
+/// function of the rows so the rule can be tested without a database.
+///
+/// Inventory and completion are kept apart (収): `volumes_tracked` and
+/// `volumes_owned` count every series, a dropped one included, because
+/// those tomes are on the shelf; `series_complete` is the same
+/// per-series fact the screens show — purely ownership-derived, so a
+/// dropped series holding every tome counts as complete. (The
+/// completion *rate* is a different metric, over the collection still
+/// being collected; it lives in the client's stats and is not computed
+/// here.)
+pub fn library_totals(rows: &[LibraryEntry]) -> serde_json::Value {
+    let mut by_status: std::collections::BTreeMap<String, usize> =
+        std::collections::BTreeMap::new();
+    let mut tracked: i64 = 0;
+    let mut owned: i64 = 0;
+    let mut complete = 0usize;
+    for row in rows {
+        *by_status
+            .entry(
+                row.reading_status
+                    .clone()
+                    .unwrap_or_else(|| "unset".to_string()),
+            )
+            .or_default() += 1;
+        tracked += i64::from(row.volumes.max(0));
+        owned += i64::from(row.volumes_owned.max(0));
+        if row.volumes > 0 && row.volumes_owned >= row.volumes {
+            complete += 1;
+        }
+    }
+    serde_json::json!({
+        "series": rows.len(),
+        "series_complete": complete,
+        "volumes_tracked": tracked,
+        "volumes_owned": owned,
+        "by_reading_status": by_status,
+    })
+}
+
 /// The series-level reading fields, as a plain value the pure rule below
 /// can reason about without a database.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1785,3 +1820,69 @@ mod reading_tests {
 #[cfg(test)]
 #[path = "library_mangadex_link_db_tests.rs"]
 mod mangadex_link_db_tests;
+
+#[cfg(test)]
+mod library_totals_tests {
+    use super::library_totals;
+    use crate::models::library::{LibraryEntry, Model};
+
+    fn entry(volumes: i32, owned: i32, status: Option<&str>) -> LibraryEntry {
+        let now = chrono::Utc::now();
+        Model {
+            id: 1,
+            created_on: now,
+            modified_on: now,
+            user_id: 1,
+            mal_id: Some(1),
+            name: "Test".into(),
+            volumes,
+            volumes_owned: owned,
+            image_url_jpg: None,
+            genres: None,
+            mangadex_id: None,
+            publisher: None,
+            edition: None,
+            review: None,
+            review_public: false,
+            author_id: None,
+            reading_status: None,
+            started_reading_at: None,
+            finished_reading_at: None,
+            times_read: 0,
+            publication_status: None,
+            collection_status: status.map(String::from),
+        }
+        .into()
+    }
+
+    #[test]
+    fn a_dropped_series_is_inventory_and_complete_when_fully_owned() {
+        let rows = [
+            entry(10, 10, None),
+            entry(10, 4, None),
+            entry(8, 8, Some("dropped")),
+            entry(20, 5, Some("dropped")),
+        ];
+        let out = library_totals(&rows);
+        assert_eq!(out["series"], 4);
+        // Complete is ownership alone: the fully owned dropped series
+        // counts, the half-owned one does not — same as any other row.
+        assert_eq!(out["series_complete"], 2);
+        // Everything on the shelf still counts as tracked and owned.
+        assert_eq!(out["volumes_tracked"], 48);
+        assert_eq!(out["volumes_owned"], 27);
+    }
+
+    #[test]
+    fn a_paused_series_is_still_complete_when_everything_is_owned() {
+        let out = library_totals(&[entry(6, 6, Some("paused")), entry(6, 2, Some("paused"))]);
+        assert_eq!(out["series_complete"], 1);
+    }
+
+    #[test]
+    fn a_library_without_statuses_counts_as_before() {
+        let out = library_totals(&[entry(5, 5, None), entry(0, 0, None)]);
+        assert_eq!(out["series_complete"], 1);
+        assert_eq!(out["by_reading_status"]["unset"], 2);
+    }
+}
