@@ -387,7 +387,7 @@ export default {
       "le plaisir tranquille des piles non lues — séries dont au moins un tome est possédé mais non lu",
     tabHintUpcoming: "séries avec au moins un tome annoncé non encore sorti",
     tabHintStopped:
-      "séries mises en pause ou abandonnées — toujours sur l'étagère, hors En cours et Souhaits",
+      "séries mises en pause ou abandonnées — toujours sur l'étagère, hors En cours et À acquérir",
     lensLabel: "Filtres temporels",
     lensRecent: "Récent",
     lensRecentHint: "ajouté dans les 30 derniers jours",
@@ -502,8 +502,8 @@ export default {
     collectionStatusLabel: "COLLECTION · 収",
     collectionStatusLabelPlain: "Collection",
     collectionStatusAutomatic: "Automatique",
-    collectionStatusPaused: "En pause",
-    collectionStatusDropped: "Abandonnée",
+    collectionStatusPaused: "Achat suspendu",
+    collectionStatusDropped: "Plus acheté",
     collectionStatusHintAutomatic:
       "suit les tomes possédés — En cours, À acquérir ou Complète",
     collectionStatusHintSet:

@@ -284,7 +284,8 @@ export default function LibraryBlock({
       <ReadingProgress series={series} />
 
       {/* 収 · Whether the reader is still collecting the series —
-          Automatic, Paused or Dropped. Saved on click, like the above. */}
+          Automatic, On hold or No longer buying. Saved on click, like
+          the above. */}
       <CollectionStatus series={series} />
 
       {/* Total-volumes editor — moved here from the old Collection block

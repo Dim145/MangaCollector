@@ -11,7 +11,9 @@ import {
  *
  * Three chips in a radio group, next to the reading progression above
  * it: Automatic (the shelf decides from the tomes owned, as ever),
- * 留 Paused (not buying for now) and 降 Dropped (stopped for good).
+ * 留 On hold (not buying for now) and 降 No longer buying (stopped for
+ * good). The words are buying words on purpose: reading, one panel up,
+ * already has its own Paused and Dropped.
  * Choosing one only moves the series between the library's filters —
  * every tome, its ownership, price, reading data and its wanted /
  * skipped flag stay exactly as they were, and going back to Automatic

@@ -487,8 +487,8 @@ export default {
     collectionStatusLabel: "COLLECTING · 収",
     collectionStatusLabelPlain: "Collecting",
     collectionStatusAutomatic: "Automatic",
-    collectionStatusPaused: "Paused",
-    collectionStatusDropped: "Dropped",
+    collectionStatusPaused: "On hold",
+    collectionStatusDropped: "No longer buying",
     collectionStatusHintAutomatic:
       "follows the tomes you own — Ongoing, Wishlist or Complete",
     collectionStatusHintSet:

@@ -492,8 +492,8 @@ export default {
     collectionStatusLabel: "COLECCIÓN · 収",
     collectionStatusLabelPlain: "Colección",
     collectionStatusAutomatic: "Automático",
-    collectionStatusPaused: "En pausa",
-    collectionStatusDropped: "Abandonada",
+    collectionStatusPaused: "Compra en pausa",
+    collectionStatusDropped: "Ya no se compra",
     collectionStatusHintAutomatic:
       "sigue los tomos que tienes — En curso, Por adquirir o Completa",
     collectionStatusHintSet:

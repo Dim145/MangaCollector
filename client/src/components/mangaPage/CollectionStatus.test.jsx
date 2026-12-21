@@ -37,14 +37,14 @@ function renderIt(row) {
 }
 
 describe("CollectionStatus", () => {
-  it("offers Automatic, Paused and Dropped, Automatic selected by default", () => {
+  it("offers Automatic, On hold and No longer buying, Automatic selected by default", () => {
     renderIt(series());
     expect(screen.getAllByRole("radio")).toHaveLength(3);
     expect(screen.getByRole("radio", { name: /automatic/i })).toHaveAttribute(
       "aria-checked",
       "true",
     );
-    expect(screen.getByRole("radio", { name: /paused/i })).toHaveAttribute(
+    expect(screen.getByRole("radio", { name: /on hold/i })).toHaveAttribute(
       "aria-checked",
       "false",
     );
@@ -52,7 +52,7 @@ describe("CollectionStatus", () => {
 
   it("shows the stored status as selected", () => {
     renderIt(series({ collection_status: "dropped" }));
-    expect(screen.getByRole("radio", { name: /dropped/i })).toHaveAttribute(
+    expect(screen.getByRole("radio", { name: /no longer buying/i })).toHaveAttribute(
       "aria-checked",
       "true",
     );
@@ -62,14 +62,14 @@ describe("CollectionStatus", () => {
     );
   });
 
-  it("saves Paused and Dropped on click, sending only the status", () => {
+  it("saves On hold and No longer buying on click, sending only the status", () => {
     renderIt(series());
-    fireEvent.click(screen.getByRole("radio", { name: /paused/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /on hold/i }));
     expect(meta.mutate).toHaveBeenCalledWith({
       mal_id: 13,
       collection_status: "paused",
     });
-    fireEvent.click(screen.getByRole("radio", { name: /dropped/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /no longer buying/i }));
     expect(meta.mutate).toHaveBeenLastCalledWith({
       mal_id: 13,
       collection_status: "dropped",
@@ -87,7 +87,7 @@ describe("CollectionStatus", () => {
 
   it("does not save when the selected option is clicked again", () => {
     renderIt(series({ collection_status: "paused" }));
-    fireEvent.click(screen.getByRole("radio", { name: /paused/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /on hold/i }));
     expect(meta.mutate).not.toHaveBeenCalled();
   });
 

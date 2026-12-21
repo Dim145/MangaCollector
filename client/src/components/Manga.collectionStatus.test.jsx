@@ -30,27 +30,27 @@ describe("Manga card and the collection status", () => {
   it("shows Ongoing for an Automatic series with some tomes", () => {
     card({});
     expect(screen.getByText("Ongoing")).toBeInTheDocument();
-    expect(screen.queryByText("Paused")).not.toBeInTheDocument();
+    expect(screen.queryByText("On hold")).not.toBeInTheDocument();
   });
 
-  it("shows Paused, not Ongoing, and keeps the 5 / 20 count", () => {
+  it("shows On hold, not Ongoing, and keeps the 5 / 20 count", () => {
     card({ collection_status: "paused" });
-    expect(screen.getByText("Paused")).toBeInTheDocument();
+    expect(screen.getByText("On hold")).toBeInTheDocument();
     expect(screen.queryByText("Ongoing")).not.toBeInTheDocument();
     expect(screen.getByText("5")).toBeInTheDocument();
     expect(screen.getByText(/\/ 20/)).toBeInTheDocument();
   });
 
-  it("shows Dropped with a different mark than Paused", () => {
+  it("shows No longer buying with a different mark than On hold", () => {
     const { container } = card({ collection_status: "dropped" });
-    expect(screen.getByText("Dropped")).toBeInTheDocument();
+    expect(screen.getByText("No longer buying")).toBeInTheDocument();
     expect(container).toHaveTextContent("降");
     expect(container).not.toHaveTextContent("留");
   });
 
   it("does not call an unowned paused series a wish", () => {
     card({ collection_status: "paused", volumes_owned: 0 });
-    expect(screen.getByText("Paused")).toBeInTheDocument();
+    expect(screen.getByText("On hold")).toBeInTheDocument();
     expect(screen.queryByText("Wishlist")).not.toBeInTheDocument();
   });
 
@@ -59,21 +59,21 @@ describe("Manga card and the collection status", () => {
     expect(screen.getByText("Wishlist")).toBeInTheDocument();
   });
 
-  it("keeps the Dropped word on a fully owned dropped series", () => {
+  it("keeps the No longer buying word on a fully owned dropped series", () => {
     // The card's one badge slot belongs to the reader's override, for
     // dropped as for paused: completeness shows in the full bar and
     // the 20 / 20 counter, and in the Complete filter — not by taking
     // the badge back.
     card({ collection_status: "dropped", volumes_owned: 20 });
-    expect(screen.getByText("Dropped")).toBeInTheDocument();
+    expect(screen.getByText("No longer buying")).toBeInTheDocument();
     expect(screen.queryByText("Complete")).not.toBeInTheDocument();
   });
 
-  it("still says Paused on a fully owned paused series", () => {
+  it("still says On hold on a fully owned paused series", () => {
     // The status is what the reader asked to see on the card; the full
     // bar and the 20 / 20 counter carry the rest.
     const { container } = card({ collection_status: "paused", volumes_owned: 20 });
-    expect(screen.getByText("Paused")).toBeInTheDocument();
+    expect(screen.getByText("On hold")).toBeInTheDocument();
     expect(container).toHaveTextContent("留");
     expect(screen.getByText("20")).toBeInTheDocument();
   });
