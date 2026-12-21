@@ -1611,7 +1611,7 @@ export default {
     brandLabel: "MangaCollector · 収集家",
   },
   about: {
-    version: "v2.17.1 · La même étagère, sur des fondations à jour",
+    version: "v2.18.0 · Les couvertures tome par tome, les prix en yens",
     heroStart: "Chaque",
     heroAccent: "tome",
     heroEnd1: ",",

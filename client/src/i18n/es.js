@@ -1591,7 +1591,7 @@ export default {
     brandLabel: "MangaCollector · 収集家",
   },
   about: {
-    version: "v2.17.1 · La misma estantería, sobre cimientos al día",
+    version: "v2.18.0 · Las portadas tomo a tomo, los precios en yenes",
     heroStart: "Cada",
     heroAccent: "tomo",
     heroEnd1: ",",
