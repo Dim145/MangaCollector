@@ -356,24 +356,20 @@ export default function Dashboard() {
   // three different answers for the same shelf; they all read the same
   // numbers now.
   const stats = useMemo(() => {
-    const {
-      seriesCount,
-      totalOwned,
-      totalVolumes,
-      seriesComplete,
-      activeVolumes,
-      completionPct,
-    } = computeLibraryStats(library, { skippedByMal });
+    const { seriesCount, totalOwned, totalVolumes, seriesComplete } =
+      computeLibraryStats(library, { skippedByMal });
     return {
       series: seriesCount,
       owned: totalOwned,
       total: totalVolumes,
       complete: seriesComplete,
-      // 収 · The percentage covers the collection still being built: a
-      // dropped series stays in `owned` / `total` (what is on the shelf)
-      // but leaves the progress figure.
-      activeTotal: activeVolumes,
-      pct: completionPct,
+      // 収 · The header percentage is the plain fraction of the volumes
+      // figure beside it (owned / total), dropped series included: the
+      // two numbers sit side by side and must agree. The dropped-
+      // excluding completion rate lives where it is explained — the
+      // stats page, the profile, the per-author/publisher figures.
+      pct:
+        totalVolumes > 0 ? Math.round((totalOwned / totalVolumes) * 100) : 0,
     };
   }, [library, skippedByMal]);
 
@@ -629,9 +625,7 @@ export default function Dashboard() {
               </span>
               <RibbonStat
                 label={t("dashboard.progress")}
-                value={
-                  stats.activeTotal ? `${stats.pct}%` : "—"
-                }
+                value={stats.total ? `${stats.pct}%` : "—"}
                 accent="hanko"
                 loading={isInitialLoad}
                 width="5ch"
