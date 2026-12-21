@@ -1608,7 +1608,7 @@ export default {
     brandLabel: "MangaCollector · 収集家",
   },
   about: {
-    version: "v2.18.0 · Las portadas tomo a tomo, los precios en yenes",
+    version: "v2.19.0 · Una serie que ya no se compra conserva su sitio",
     heroStart: "Cada",
     heroAccent: "tomo",
     heroEnd1: ",",

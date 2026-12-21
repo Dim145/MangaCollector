@@ -1628,7 +1628,7 @@ export default {
     brandLabel: "MangaCollector · 収集家",
   },
   about: {
-    version: "v2.18.0 · Les couvertures tome par tome, les prix en yens",
+    version: "v2.19.0 · Une série qu'on n'achète plus garde sa place",
     heroStart: "Chaque",
     heroAccent: "tome",
     heroEnd1: ",",

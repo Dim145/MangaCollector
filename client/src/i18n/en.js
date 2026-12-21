@@ -1589,7 +1589,7 @@ export default {
     brandLabel: "MangaCollector · 収集家",
   },
   about: {
-    version: "v2.18.0 · Covers by the volume, prices in yen",
+    version: "v2.19.0 · A series you stopped buying keeps its place",
     heroStart: "Every",
     heroAccent: "volume",
     heroEnd1: ",",
