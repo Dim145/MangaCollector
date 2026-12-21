@@ -6,7 +6,7 @@ import { coverTransitionName, navigateWithCover } from "@/lib/viewTransition.js"
 import { prefetchMangaPage } from "@/lib/prefetch.js";
 import { haptics } from "@/lib/haptics.js";
 import {
-  collectionBadgeTone,
+  collectionCardTone,
   collectionOption,
   isDropped,
   isStopped,
@@ -331,18 +331,20 @@ function Manga({
             and that's the easiest spot to overlook. */}
         {stoppedOption ? (
           <div
-            className={`absolute top-2 right-2 flex items-center gap-1 rounded-full border bg-ink-0/85 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider shadow-[0_1px_3px_rgba(10,9,8,0.4)] backdrop-blur ${collectionBadgeTone(stoppedOption.id)}`}
+            title={t(stoppedOption.key)}
+            className={`absolute top-2 right-2 flex items-center gap-1 rounded-full border bg-ink-0/85 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider shadow-[0_1px_3px_rgba(10,9,8,0.4)] backdrop-blur ${collectionCardTone(stoppedOption.id)}`}
           >
             {/* 留 / 降 · The reader set this series aside. Own mark and
                 own word per state, so paused and dropped never read the
-                same, and neither borrows the reading or edition kanji. */}
+                same, and neither borrows the reading or edition kanji.
+                One word here; the selector's full wording is the title. */}
             <span
               className="font-jp text-[11px] font-bold leading-none"
               aria-hidden="true"
             >
               {stoppedOption.glyph}
             </span>
-            {t(stoppedOption.key)}
+            {t(stoppedOption.cardKey)}
           </div>
         ) : complete ? (
           <div className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-gradient-to-br from-moegi to-moegi-muted px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ink-0 shadow-md">

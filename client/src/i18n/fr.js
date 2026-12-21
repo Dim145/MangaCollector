@@ -504,6 +504,9 @@ export default {
     collectionStatusAutomatic: "Automatique",
     collectionStatusPaused: "Achat suspendu",
     collectionStatusDropped: "Plus acheté",
+    // The poster card's badge: one word, or it runs under the 積 counter.
+    collectionCardPaused: "Suspendue",
+    collectionCardDropped: "Arrêtée",
     collectionStatusHintAutomatic:
       "suit les tomes possédés — En cours, À acquérir ou Complète",
     collectionStatusHintSet:

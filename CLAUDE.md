@@ -794,8 +794,12 @@ stateless), so an AI client can read and curate one account's collection.
   percentage in `computeLibraryStats` and the per-author / per-publisher
   figures measure progress across the series still being collected, so
   a dropped series adds nothing to either side of them; its owned /
-  total and every inventory count stay the physical truth. The
-  vocabulary is `models::library::COLLECTION_STATUSES` and
+  total and every inventory count stay the physical truth. Dropped also
+  leaves Upcoming, the calendar and the nightly sweep; Paused stays in
+  them. The chips say it in buying words (On hold / No longer buying),
+  the poster card in one (`cardKey`): it shares the card's top edge with
+  the 積 counter, and brings its own ink because a cover can be white.
+  The vocabulary is `models::library::COLLECTION_STATUSES` and
   `client/src/lib/collectionStatus.js`, the shelf rules are in
   `client/src/lib/shelfStatus.js`. Only `apply_library_patch` writes it
   (refreshes from MAL / MangaDex set named columns and never touch it),

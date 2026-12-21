@@ -733,25 +733,24 @@ pub async fn apply_import_merge(
             continue;
         }
         // 収 · A replace deletes the live row and writes the bundle's.
-        // The bundle's collection status is three-state: a bundle made
-        // before the field existed says nothing, and must not silently
-        // put a Paused or Dropped series back to Automatic, so only then
-        // is the live value read first and carried over. An explicit
-        // `null` in the bundle means Automatic, and wins.
+        // The live collection status is read first, because the bundle
+        // may have nothing usable to put in its place: one made before
+        // the field existed says nothing, one from a newer build may
+        // name a status this one does not know, and neither may silently
+        // put a Paused or Dropped series back to Automatic. Which of the
+        // two values wins is `imported_collection_status`'s call.
         let mut carried_collection_status: Option<String> = None;
         if let Some(live_mal) = existing_mal {
             preview.replaced += 1;
             if !dry_run {
                 let mal = live_mal;
-                if series.collection_status.is_none() {
-                    carried_collection_status = LibraryEntity::find()
-                        .filter(library::Column::UserId.eq(user.id))
-                        .filter(library::Column::MalId.eq(mal))
-                        .one(&txn)
-                        .await
-                        .map_err(AppError::from)?
-                        .and_then(|row| row.collection_status);
-                }
+                carried_collection_status = LibraryEntity::find()
+                    .filter(library::Column::UserId.eq(user.id))
+                    .filter(library::Column::MalId.eq(mal))
+                    .one(&txn)
+                    .await
+                    .map_err(AppError::from)?
+                    .and_then(|row| row.collection_status);
                 crate::services::volume::delete_all_for_user_by_mal_id_tx(&txn, user.id, mal)
                     .await?;
                 CoffretEntity::delete_many()
@@ -1650,3 +1649,7 @@ mod import_guard_tests {
         assert!(!idx.contains_key(&3));
     }
 }
+
+#[cfg(test)]
+#[path = "archive_collection_status_db_tests.rs"]
+mod collection_status_db_tests;

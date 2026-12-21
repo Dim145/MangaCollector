@@ -489,6 +489,9 @@ export default {
     collectionStatusAutomatic: "Automatic",
     collectionStatusPaused: "On hold",
     collectionStatusDropped: "No longer buying",
+    // The poster card's badge: one word, or it runs under the 積 counter.
+    collectionCardPaused: "On hold",
+    collectionCardDropped: "Stopped",
     collectionStatusHintAutomatic:
       "follows the tomes you own — Ongoing, Wishlist or Complete",
     collectionStatusHintSet:

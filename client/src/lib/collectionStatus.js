@@ -30,21 +30,49 @@ export function isDropped(series) {
   return series?.collection_status === "dropped";
 }
 
-/** The glyph and label key of each override, for chips and badges. */
+/**
+ * The glyph and label keys of each override. `key` is the full wording
+ * of the selector's chip; `cardKey` is the one word a poster card has
+ * room for — on a phone the badge shares the card's top edge with the
+ * 積 counter, and the full wording ran under it.
+ */
 export const COLLECTION_STATUSES = [
-  { id: "paused", glyph: "留", key: "manga.collectionStatusPaused" },
-  { id: "dropped", glyph: "降", key: "manga.collectionStatusDropped" },
+  {
+    id: "paused",
+    glyph: "留",
+    key: "manga.collectionStatusPaused",
+    cardKey: "manga.collectionCardPaused",
+  },
+  {
+    id: "dropped",
+    glyph: "降",
+    key: "manga.collectionStatusDropped",
+    cardKey: "manga.collectionCardDropped",
+  },
 ];
 
 /** The glyph and label key of a stored status, or null for Automatic. */
 export const collectionOption = (id) =>
   COLLECTION_STATUSES.find((o) => o.id === id) ?? null;
 
-const TONES = {
+const CHIP_TONES = {
   paused: "border-gold/60 bg-gold/10 text-gold",
   dropped: "border-washi/50 bg-washi/10 text-washi",
 };
 
-/** Chip and card-badge classes of a status; neutral for Automatic. */
-export const collectionBadgeTone = (id) =>
-  TONES[id] ?? "border-washi/40 bg-ink-0/40 text-washi";
+/** The selected chip's classes, on the panel; neutral for Automatic. */
+export const collectionChipTone = (id) =>
+  CHIP_TONES[id] ?? "border-washi/40 bg-ink-0/40 text-washi";
+
+const CARD_TONES = {
+  paused: "border-gold/60 text-gold",
+  dropped: "border-washi/50 text-washi",
+};
+
+/**
+ * The card badge's classes. No background here on purpose: the badge
+ * sits on a cover, which can be white, and brings its own near-opaque
+ * ink. A second `bg-*` would compete with it on stylesheet order alone,
+ * and the dropped badge lost — white words on a white veil.
+ */
+export const collectionCardTone = (id) => CARD_TONES[id] ?? "";

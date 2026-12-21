@@ -3,7 +3,7 @@ import { useT } from "@/i18n/index.jsx";
 import { useUpdateMangaMeta } from "@/hooks/useLibrary.js";
 import {
   COLLECTION_STATUSES,
-  collectionBadgeTone,
+  collectionChipTone,
   collectionOption,
 } from "@/lib/collectionStatus.js";
 
@@ -90,7 +90,7 @@ export default function CollectionStatus({ series }) {
               onClick={() => choose(opt.id)}
               className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] uppercase pointer-coarse:min-h-11 tracking-[0.18em] transition disabled:opacity-50 ${
                 active
-                  ? collectionBadgeTone(opt.id)
+                  ? collectionChipTone(opt.id)
                   : "border-border text-washi-muted hover:border-washi-dim hover:text-washi"
               }`}
             >
