@@ -98,4 +98,54 @@ describe("CollectionStatus", () => {
       expect(radio).toBeDisabled();
     }
   });
+
+  it("gives only the selected radio a tab stop", () => {
+    renderIt(series({ collection_status: "paused" }));
+    expect(screen.getByRole("radio", { name: /on hold/i })).toHaveAttribute(
+      "tabindex",
+      "0",
+    );
+    expect(screen.getByRole("radio", { name: /automatic/i })).toHaveAttribute(
+      "tabindex",
+      "-1",
+    );
+    expect(
+      screen.getByRole("radio", { name: /no longer buying/i }),
+    ).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("moves and selects with the arrow keys, wrapping at the ends", () => {
+    renderIt(series());
+    const automatic = screen.getByRole("radio", { name: /automatic/i });
+    fireEvent.keyDown(automatic, { key: "ArrowRight" });
+    expect(meta.mutate).toHaveBeenCalledWith({
+      mal_id: 13,
+      collection_status: "paused",
+    });
+    expect(screen.getByRole("radio", { name: /on hold/i })).toHaveFocus();
+    // Left from the first chip wraps to the last.
+    fireEvent.keyDown(automatic, { key: "ArrowLeft" });
+    expect(meta.mutate).toHaveBeenLastCalledWith({
+      mal_id: 13,
+      collection_status: "dropped",
+    });
+    expect(
+      screen.getByRole("radio", { name: /no longer buying/i }),
+    ).toHaveFocus();
+  });
+
+  it("jumps to the ends with Home and End", () => {
+    renderIt(series({ collection_status: "paused" }));
+    const hold = screen.getByRole("radio", { name: /on hold/i });
+    fireEvent.keyDown(hold, { key: "End" });
+    expect(meta.mutate).toHaveBeenCalledWith({
+      mal_id: 13,
+      collection_status: "dropped",
+    });
+    fireEvent.keyDown(hold, { key: "Home" });
+    expect(meta.mutate).toHaveBeenLastCalledWith({
+      mal_id: 13,
+      collection_status: "",
+    });
+  });
 });

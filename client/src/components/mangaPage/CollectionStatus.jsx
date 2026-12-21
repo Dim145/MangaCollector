@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useT } from "@/i18n/index.jsx";
 import { useUpdateMangaMeta } from "@/hooks/useLibrary.js";
 import {
@@ -30,6 +31,7 @@ import {
 export default function CollectionStatus({ series }) {
   const t = useT();
   const updateMeta = useUpdateMangaMeta();
+  const groupRef = useRef(null);
   if (!series) return null;
   const status = collectionOption(series.collection_status)?.id ?? null;
 
@@ -44,14 +46,35 @@ export default function CollectionStatus({ series }) {
     ...COLLECTION_STATUSES,
   ];
 
+  // The radiogroup pattern the roles promise: one tab stop (the
+  // selected chip), arrows move and select, Home / End jump to the
+  // ends. Selection follows focus, as a native radio group does.
+  const onKeyDown = (e) => {
+    const current = options.findIndex((o) => o.id === status);
+    let next;
+    if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = options.length - 1;
+    else if (e.key === "ArrowRight" || e.key === "ArrowDown")
+      next = (current + 1) % options.length;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp")
+      next = (current - 1 + options.length) % options.length;
+    else return;
+    e.preventDefault();
+    choose(options[next].id);
+    const radios = groupRef.current?.querySelectorAll('[role="radio"]');
+    radios?.[next]?.focus();
+  };
+
   return (
     <div className="mt-4 border-t border-border/70 pt-4">
       <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-washi-dim">
         {t("manga.collectionStatusLabel")}
       </p>
       <div
+        ref={groupRef}
         role="radiogroup"
         aria-label={t("manga.collectionStatusLabelPlain")}
+        onKeyDown={onKeyDown}
         className="mt-2.5 flex flex-wrap gap-1.5"
       >
         {options.map((opt) => {
@@ -62,6 +85,7 @@ export default function CollectionStatus({ series }) {
               type="button"
               role="radio"
               aria-checked={active}
+              tabIndex={active ? 0 : -1}
               disabled={updateMeta.isPending}
               onClick={() => choose(opt.id)}
               className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] uppercase pointer-coarse:min-h-11 tracking-[0.18em] transition disabled:opacity-50 ${
